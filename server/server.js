@@ -1,5 +1,5 @@
 import app from './app.js';
-import connect from "./config/database.js";
+import connect from "./src/config/database.js";
 
 const PORT = process.env.PORT || 5000;
 

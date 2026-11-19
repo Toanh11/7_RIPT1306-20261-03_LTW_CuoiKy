@@ -1,9 +1,9 @@
 import dotenv from "dotenv";
 dotenv.config();
 import express from "express";
-import logger from "./middlewares/logger.js";
-import notFound from "./middlewares/notFound.js";
-import errorHandler from "./middlewares/errorHandler.js";
+import logger from "./src/middlewares/logger.js";
+import notFound from "./src/middlewares/notFound.js";
+import errorHandler from "./src/middlewares/errorHandler.js";
 
 const app = express();
 
