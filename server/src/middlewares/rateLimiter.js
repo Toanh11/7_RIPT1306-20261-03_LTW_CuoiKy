@@ -1,4 +1,7 @@
-import rateLimit from "express-rate-limit"
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+
+// Key theo user nếu đã đăng nhập, không thì theo IP
+const userOrIpKey = (req) => req.user?._id ? `user:${req.user._id}` : ipKeyGenerator(req.ip);
 
 // 1. Rate Limit toàn hệ thống
 const globalLimiter = rateLimit({
@@ -31,7 +34,7 @@ const bookingLimiter = rateLimit({
     limit: 20,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => { return req.user?._id ? `user:${req.user._id}` : req.ip; },
+    keyGenerator: userOrIpKey,
     message: {
         success: false,
         message: "Bạn thao tác quá nhanh.",
@@ -44,12 +47,11 @@ const seatHoldLimiter = rateLimit({
     limit: 10,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => { return req.user?._id ? `user:${req.user._id}` : req.ip; },
+    keyGenerator: userOrIpKey,
     message: {
         success: false,
         message: "Bạn giữ ghế quá nhiều lần.",
     },
 });
 
-export {globalLimiter, authLimiter, bookingLimiter, seatHoldLimiter};
-
+export { globalLimiter, authLimiter, bookingLimiter, seatHoldLimiter };

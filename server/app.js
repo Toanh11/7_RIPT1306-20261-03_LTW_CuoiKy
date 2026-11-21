@@ -4,6 +4,7 @@ import express from "express";
 import logger from "./src/middlewares/logger.js";
 import notFound from "./src/middlewares/notFound.js";
 import errorHandler from "./src/middlewares/errorHandler.js";
+import routes from "./src/routes/index.route.js";
 
 const app = express();
 
@@ -16,6 +17,9 @@ app.use((req, res, next) => {
 
 // Logger
 app.use(logger);
+
+// Routes
+routes(app);
 
 // Middleware 404
 app.use(notFound);
