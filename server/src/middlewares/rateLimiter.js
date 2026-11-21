@@ -3,6 +3,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 // Key theo user nếu đã đăng nhập, không thì theo IP
 const userOrIpKey = (req) => req.user?._id ? `user:${req.user._id}` : ipKeyGenerator(req.ip);
 
+
 // 1. Rate Limit toàn hệ thống
 const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

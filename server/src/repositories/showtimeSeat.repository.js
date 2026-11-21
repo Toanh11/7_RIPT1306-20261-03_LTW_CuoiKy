@@ -42,6 +42,18 @@ const countSeatsByBooking = async (bookingId, session) => {
     return showtimeSeat.countDocuments({ booking_id: bookingId }).session(session);
 };
 
+// Đếm ghế của booking còn đang được giữ 
+const countHeldSeatsByBooking = async ({ bookingId, userId, session }) => {
+    return showtimeSeat
+        .countDocuments({
+            booking_id: bookingId,
+            locked_by: userId,
+            status: "LOCKED",
+            locked_until: { $gt: new Date() },
+        })
+        .session(session);
+};
+
 // Xác nhận ghế
 const confirmSeats = async ({ bookingId, userId, session }) => {
     return showtimeSeat.updateMany(
@@ -102,6 +114,7 @@ export default {
     findSeatsForHold,
     lockSeats,
     countSeatsByBooking,
+    countHeldSeatsByBooking,
     confirmSeats,
     releaseSeats,
     releaseExpiredSeats,
