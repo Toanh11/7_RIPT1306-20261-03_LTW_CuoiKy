@@ -1,13 +1,55 @@
 import rateLimit from "express-rate-limit"
 
-// Giới hạn: tối đa 3 yêu cầu forgot-password trong 1 giờ
-const forgotPasswordLimiter = rateLimit({
-    windowMs: 60 * 60 * 1000, // 1 giờ
-    max: 3,
+// 1. Rate Limit toàn hệ thống
+const globalLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
     message: {
-        status: 'fail',
-        message: 'Bạn đã yêu cầu quá nhiều lần. Vui lòng thử lại sau 1 giờ.'
-    }
+        success: false,
+        message: "Bạn gửi quá nhiều request. Vui lòng thử lại sau.",
+    },
 });
 
-export default forgotPasswordLimiter;
+// 2. Rate Limit Auth
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skipFailedRequests: false,
+    message: {
+        success: false,
+        message: "Quá nhiều lần thử. Vui lòng thử lại sau.",
+    },
+});
+
+// 3. Rate Limit Booking
+const bookingLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => { return req.user?._id ? `user:${req.user._id}` : req.ip; },
+    message: {
+        success: false,
+        message: "Bạn thao tác quá nhanh.",
+    },
+});
+
+// 4. Rate Limit giữ ghế
+const seatHoldLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => { return req.user?._id ? `user:${req.user._id}` : req.ip; },
+    message: {
+        success: false,
+        message: "Bạn giữ ghế quá nhiều lần.",
+    },
+});
+
+export {globalLimiter, authLimiter, bookingLimiter, seatHoldLimiter};
+
