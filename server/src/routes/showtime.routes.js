@@ -7,7 +7,7 @@ import {
   listShowtimes,
   updateShowtime,
 } from "../controllers/showtime.controller.js";
-import { requireRole, verifyToken } from "../middleware/auth.middleware.js";
+import { requireRole, verifyToken } from "../middlewares/auth.js";
 
 const router = Router();
 

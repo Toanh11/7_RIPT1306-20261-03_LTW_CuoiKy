@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createRoom, deleteRoom, getRoom, listRooms, updateRoom } from "../controllers/room.controller.js";
-import { requireRole, verifyToken } from "../middleware/auth.middleware.js";
+import { requireRole, verifyToken } from "../middlewares/auth.js";
 
 const router = Router();
 

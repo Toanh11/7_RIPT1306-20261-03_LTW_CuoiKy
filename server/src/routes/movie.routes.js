@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createMovie, deleteMovie, getMovie, listMovies, updateMovie } from "../controllers/movie.controller.js";
-import { optionalAuth, requireRole, verifyToken } from "../middleware/auth.middleware.js";
+import { optionalAuth, requireRole, verifyToken } from "../middlewares/auth.js";
 
 const router = Router();
 

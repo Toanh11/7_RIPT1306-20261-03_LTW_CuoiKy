@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { cancelMyTicket, createBooking, getMyTickets } from "../controllers/booking.controller.js";
-import { verifyToken } from "../middleware/auth.middleware.js";
+import { verifyToken } from "../middlewares/auth.js";
 
 const router = Router();
 

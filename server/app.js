@@ -2,16 +2,12 @@ import dotenv from "dotenv";
 dotenv.config();
 import express from "express";
 import cors from "cors";
-import authRoutes from "./routes/auth.routes.js";
-import movieRoutes from "./routes/movie.routes.js";
-import roomRoutes from "./routes/room.routes.js";
-import bookingRoutes from "./routes/booking.routes.js";
-import couponRoutes from "./routes/coupon.routes.js";
-import comboRoutes from "./routes/combo.routes.js";
-import showtimeRoutes from "./routes/showtime.routes.js";
-import logger from "./middleware/logger.middleware.js";
-import notFound from "./middleware/notFound.middleware.js";
-import errorHandler from "./middleware/errorHandler.middleware.js";
+
+import routes from "./src/routes/index.route.js";
+// Chỉ giữ lại 1 bộ middleware đúng đường dẫn của dự án
+import logger from "./src/middlewares/logger.js";
+import notFound from "./src/middlewares/notFound.js";
+import errorHandler from "./src/middlewares/errorHandler.js";
 
 const app = express();
 
@@ -33,19 +29,7 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "10kb" }));
 app.use(logger);
-
-app.get("/api/health", (req, res) => {
-    console.log("Thành công");
-    res.status(200).json({ status: "ok", message: "Thành công" });
-});
-app.use("/api/auth", authRoutes);
-app.use("/api/movies", movieRoutes);
-app.use("/api/rooms", roomRoutes);
-app.use("/api/bookings", bookingRoutes);
-app.use("/api/coupons", couponRoutes);
-app.use("/api/vouchers", couponRoutes);
-app.use("/api/combos", comboRoutes);
-app.use("/api/showtimes", showtimeRoutes);
+routes(app);
 
 app.use(notFound);
 app.use(errorHandler);
