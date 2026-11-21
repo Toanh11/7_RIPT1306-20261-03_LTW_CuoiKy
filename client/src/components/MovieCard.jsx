@@ -2,8 +2,8 @@ import { Link } from "react-router-dom";
 import { VideoIcon } from "lucide-react";
 
 const MovieCard = ({ movie }) => {
-  const { _id, title, genres = [], duration, posterUrl, status } = movie;
-  const info = [genres.join(", "), duration ? `${duration} phút` : ""].filter(Boolean).join(" · ");
+  const { _id, title, genre = [], duration, posterUrl, status } = movie;
+  const info = [genre.join(", "), duration ? `${duration} phút` : ""].filter(Boolean).join(" · ");
 
   return (
     <Link
