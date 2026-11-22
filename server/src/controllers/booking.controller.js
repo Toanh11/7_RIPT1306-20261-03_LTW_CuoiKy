@@ -1,4 +1,5 @@
 import BookingService from "../services/booking.service.js";
+import ShowtimeSeatService from "../services/showtimeSeat.service.js";
 
 const holdSeats = async (req, res, next) => {
     try {
@@ -16,6 +17,18 @@ const holdSeats = async (req, res, next) => {
         });
     } 
     catch (error) {
+        next(error);
+    }
+};
+
+const getBookingSeats = async (req, res, next) => {
+    try {
+        const data = await ShowtimeSeatService.getBookingSeats({
+            bookingId: req.params.bookingId,
+            userId: req.user._id,
+        });
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
         next(error);
     }
 };
@@ -88,6 +101,7 @@ const removeVoucher = async (req, res, next) => {
 
 const BookingController = {
     holdSeats,
+    getBookingSeats,
     setCombos,
     applyVoucher,
     removeVoucher,
