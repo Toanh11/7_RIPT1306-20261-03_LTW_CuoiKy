@@ -1,0 +1,136 @@
+import mongoose from "mongoose";
+import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
+import BookingRepository from "../repositories/booking.repository.js";
+import AppError from "../utils/AppError.js";
+import { SEAT_HOLD_DURATION_MS, HOLD_GRACE_MS } from "../config/booking.js";
+
+const rowLabel = (row) => {
+    let value = row;
+    let label = "";
+    while (value > 0) {
+        value -= 1;
+        label = String.fromCharCode(65 + (value % 26)) + label;
+        value = Math.floor(value / 26);
+    }
+    return label;
+};
+
+// 1. Sơ đồ ghế
+// Ghế LOCKED đã hết hạn được hiển thị là AVAILABLE ngay, không cần chờ job dọn dẹp.
+const getSeatMap = async ({ showtimeId, userId }) => {
+    if (!mongoose.isValidObjectId(showtimeId)) {
+        throw new AppError("Suất chiếu không hợp lệ", 400);
+    }
+
+    const now = new Date();
+    const rawSeats = await ShowtimeSeatRepository.findSeatsByShowtime(showtimeId);
+
+    if (rawSeats.length === 0) {
+        throw new AppError("Suất chiếu chưa có sơ đồ ghế", 404);
+    }
+
+    const seats = rawSeats
+        .map((seat) => {
+            const lockExpired = seat.status === "LOCKED" && seat.locked_until <= now;
+            const status = lockExpired ? "AVAILABLE" : seat.status;
+
+            return {
+                seat_id: seat.seat_id,
+                seat_number: seat.seat_number,
+                seat_type: seat.seat_type,
+                seat_row: seat.seat_row,
+                seat_col: seat.seat_col,
+                price: seat.price,
+                status,
+                // Không trả locked_by của người khác, chỉ cho biết ghế có phải của mình không
+                is_mine:
+                    status === "LOCKED" &&
+                    !!userId &&
+                    String(seat.locked_by) === String(userId),
+            };
+        })
+        .sort((a, b) => a.seat_row - b.seat_row || a.seat_col - b.seat_col);
+
+    const summary = seats.reduce(
+        (acc, seat) => {
+            acc.total += 1;
+            acc[seat.status.toLowerCase()] += 1;
+            return acc;
+        },
+        { total: 0, available: 0, locked: 0, booked: 0, cancelled: 0 }
+    );
+
+    return { showtime_id: showtimeId, summary, seats };
+};
+
+// 2. Ghế của một booking (màn hình chọn combo)
+const getBookingSeats = async ({ bookingId, userId }) => {
+    if (!mongoose.isValidObjectId(bookingId)) {
+        throw new AppError("Booking không hợp lệ", 400);
+    }
+
+    const seats = await ShowtimeSeatRepository.findSeatsByBooking({ bookingId, userId });
+    if (seats.length === 0) throw new AppError("Không tìm thấy ghế của booking", 404);
+
+    return {
+        seats,
+        ticket_amount: seats.reduce((sum, s) => sum + s.price, 0),
+    };
+};
+
+// 3. Tạo ghế cho suất chiếu từ Room (rows × seatsPerRow, vipRows)
+const buildSeatDocs = (showtime, room) => {
+    const vipRows = new Set(room.vipRows);
+    const docs = [];
+
+    for (let row = 1; row <= room.rows; row += 1) {
+        const isVip = vipRows.has(row);
+        for (let col = 1; col <= room.seatsPerRow; col += 1) {
+            docs.push({
+                showtime_id: showtime._id,
+                room_id: room._id,
+                seat_id: new mongoose.Types.ObjectId(),
+                seat_number: `${rowLabel(row)}${col}`,
+                seat_type: isVip ? "vip" : "normal",
+                seat_row: row,
+                seat_col: col,
+                price: isVip ? showtime.priceVip : showtime.priceNormal,
+                status: "AVAILABLE",
+                locked_by: null,
+                locked_until: null,
+                booking_id: null,
+            });
+        }
+    }
+    return docs;
+};
+
+// Dùng session của transaction bên ngoài, không tự mở transaction mới
+const createSeatsForShowtime = async ({ showtime, room, session }) => {
+    const docs = buildSeatDocs(showtime, room);
+    if (docs.length === 0) throw new AppError("Phòng chiếu chưa có ghế", 400);
+
+    const result = await ShowtimeSeatRepository.upsertManyForShowtime(docs, session);
+    return { created: result.upsertedCount, skipped: docs.length - result.upsertedCount };
+};
+
+// 4. Dọn ghế và booking hết hạn (cho cron job)
+const releaseExpiredHolds = async () => {
+    const cutoff = new Date(Date.now() - SEAT_HOLD_DURATION_MS - HOLD_GRACE_MS);
+    const seatResult = await ShowtimeSeatRepository.releaseExpiredSeats();
+    const bookingResult = await BookingRepository.cancelExpiredPendingBookings(cutoff);
+
+    return {
+        releasedSeats: seatResult.modifiedCount,
+        cancelledBookings: bookingResult.modifiedCount,
+    };
+};
+
+const ShowtimeSeatService = {
+    getSeatMap,
+    getBookingSeats,
+    createSeatsForShowtime,
+    releaseExpiredHolds,
+};
+
+export default ShowtimeSeatService;

@@ -1,6 +1,5 @@
 import Booking from "../models/booking.model.js";
 
-// Tạo booking 
 const createBooking = async (data, session) => {
     const [created] = await Booking.create([data], { session });
     return created;
@@ -11,6 +10,15 @@ const findPendingBooking = async ({ bookingId, userId, session }) => {
         _id: bookingId,
         user_id: userId,
         status: "PENDING",
+    }).session(session);
+};
+
+// Đếm booking PENDING còn trong thời gian giữ ghế của một user
+const countActivePending = async ({ userId, since, session }) => {
+    return Booking.countDocuments({
+        user_id: userId,
+        status: "PENDING",
+        createdAt: { $gt: since },
     }).session(session);
 };
 
@@ -35,17 +43,27 @@ const confirmBooking = async (bookingId, finalFields, session) => {
 const cancelBooking = async (bookingId, session) => {
     return Booking.updateOne(
         { _id: bookingId, status: "PENDING" },
-        { $set: { status: "CANCELLED" } },
+        { $set: { status: "CANCELLED", cancelled_at: new Date() } },
         { session }
+    );
+};
+
+// Hủy các booking PENDING đã quá thời gian giữ ghế
+const cancelExpiredPendingBookings = async (createdBefore) => {
+    return Booking.updateMany(
+        { status: "PENDING", createdAt: { $lte: createdBefore } },
+        { $set: { status: "CANCELLED", cancelled_at: new Date() } }
     );
 };
 
 const BookingRepository = {
     createBooking,
     findPendingBooking,
+    countActivePending,
     updatePricing,
     confirmBooking,
     cancelBooking,
+    cancelExpiredPendingBookings,
 };
 
 export default BookingRepository;

@@ -3,8 +3,8 @@ import mongoose from "mongoose";
 const bookingComboSchema = new mongoose.Schema(
     {
         combo_id: { type: mongoose.Schema.Types.ObjectId, ref: "Combo", required: true },
-        name: { type: String, required: true },                  
-        price: { type: Number, required: true, min: 0 },         
+        name: { type: String, required: true },          // snapshot tên
+        price: { type: Number, required: true, min: 0 }, // snapshot đơn giá
         quantity: { type: Number, required: true, min: 1 },
     },
     { _id: false }
@@ -35,9 +35,14 @@ const bookingSchema = new mongoose.Schema(
             enum: ["PENDING", "CONFIRMED", "CANCELLED"],
             default: "PENDING",
         },
+        cancelled_at: { type: Date, default: null },
     },
     { timestamps: true }
 );
+
+bookingSchema.index({ status: 1, createdAt: 1 });      // job dọn booking hết hạn
+bookingSchema.index({ showtime_id: 1, status: 1 });    // hủy suất chiếu
+bookingSchema.index({ user_id: 1, createdAt: -1 });    // lịch sử đặt vé
 
 const booking = mongoose.model("Booking", bookingSchema);
 
