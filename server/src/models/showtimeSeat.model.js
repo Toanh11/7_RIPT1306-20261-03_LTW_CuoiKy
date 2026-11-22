@@ -68,6 +68,8 @@ showtimeSeatSchema.index(
     }
 );
 
+showtimeSeatSchema.index({ booking_id: 1 });
+
 const showtimeSeat = mongoose.model("ShowtimeSeat", showtimeSeatSchema);
 
 export default showtimeSeat;

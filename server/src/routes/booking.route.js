@@ -5,6 +5,7 @@ import { bookingLimiter, seatHoldLimiter } from "../middlewares/rateLimiter.js"
 const router = express.Router();
 
 router.post("/hold", BookingController.holdSeats);
+router.get("/:bookingId/seats", BookingController.getBookingSeats);
 router.put("/:bookingId/combos", BookingController.setCombos);
 router.post("/:bookingId/voucher", BookingController.applyVoucher);
 router.delete("/:bookingId/voucher", BookingController.removeVoucher);

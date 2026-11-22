@@ -1,8 +1,40 @@
-import app from './app.js';
+import mongoose from "mongoose";
+import app from "./app.js";
 import connect from "./src/config/database.js";
-
+import releaseExpiredHoldsJob from "./src/jobs/releaseExpiredHolds.job.js";
 
 const PORT = process.env.PORT || 5000;
+
+let server;
+let holdCleanupTask;
+
+const shutdown = async (signal) => {
+    console.log(`${signal} received, shutting down...`);
+
+    // Ép thoát nếu quá 10 giây vẫn chưa đóng xong
+    const forceExit = setTimeout(() => {
+        console.error("Shutdown timed out, forcing exit");
+        process.exit(1);
+    }, 10_000);
+    forceExit.unref();
+
+    try {
+        holdCleanupTask?.stop();
+
+        if (server) {
+            // Ngừng nhận request mới, chờ request đang xử lý xong
+            await new Promise((resolve, reject) =>
+                server.close((err) => (err ? reject(err) : resolve()))
+            );
+        }
+
+        await mongoose.connection.close();
+        process.exit(0);
+    } catch (error) {
+        console.error("Error during shutdown:", error);
+        process.exit(1);
+    }
+};
 
 const startServer = async () => {
     try {
@@ -15,14 +47,30 @@ const startServer = async () => {
 
         await connect();
 
-        app.listen(PORT, () => {
+        server = app.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
         });
 
+        // Chỉ chạy cron khi chưa tắt (hữu ích khi chạy nhiều instance)
+        if (process.env.RUN_CRON !== "false") {
+            holdCleanupTask = releaseExpiredHoldsJob();
+            console.log("Hold cleanup job started");
+        }
     } catch (error) {
         console.error("Failed to start server:", error);
         process.exit(1);
     }
 };
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+process.on("unhandledRejection", (reason) => {
+    console.error("Unhandled rejection:", reason);
+});
+process.on("uncaughtException", (error) => {
+    console.error("Uncaught exception:", error);
+    shutdown("uncaughtException");
+});
 
 startServer();

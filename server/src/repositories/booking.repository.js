@@ -40,12 +40,21 @@ const cancelBooking = async (bookingId, session) => {
     );
 };
 
+// Hủy các booking PENDING đã quá thời gian giữ ghế
+const cancelExpiredPendingBookings = async (createdBefore) => {
+    return Booking.updateMany(
+        { status: "PENDING", createdAt: { $lte: createdBefore } },
+        { $set: { status: "CANCELLED" } }
+    );
+};
+
 const BookingRepository = {
     createBooking,
     findPendingBooking,
     updatePricing,
     confirmBooking,
     cancelBooking,
+    cancelExpiredPendingBookings, // thêm
 };
 
 export default BookingRepository;
