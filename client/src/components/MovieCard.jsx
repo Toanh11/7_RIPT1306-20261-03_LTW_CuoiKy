@@ -37,6 +37,7 @@ const MovieCard = ({ movie }) => {
       <div className="p-3">
         <h3 className="line-clamp-2 text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
         {info && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{info}</p>}
+        <span className="mt-2 inline-block text-xs font-medium text-red-500">Xem chi tiết →</span>
       </div>
     </Link>
   );
