@@ -1,4 +1,3 @@
-// jobs/releaseExpiredHolds.job.js
 import cron from "node-cron";
 import ShowtimeSeatService from "../services/showtimeSeat.service.js";
 

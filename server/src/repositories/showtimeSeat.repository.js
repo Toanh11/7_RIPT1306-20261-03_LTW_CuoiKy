@@ -1,35 +1,41 @@
 import showtimeSeat from "../models/showtimeSeat.model.js";
 import { SEAT_HOLD_DURATION_MS } from "../config/booking.js";
 
-// Lấy thông tin ghế để giữ (dùng trong transaction)
+/* ---------- Đọc ---------- */
+
 const findSeatsForHold = async ({ showtimeId, seatIds, session }) => {
     return showtimeSeat
         .find({ showtime_id: showtimeId, seat_id: { $in: seatIds } })
         .session(session);
 };
 
-// Sơ đồ ghế của một suất chiếu
 const findSeatsByShowtime = async (showtimeId) => {
     return showtimeSeat
         .find({ showtime_id: showtimeId })
-        .select("seat_id seat_number price status locked_by locked_until")
+        .select("seat_id seat_number seat_type seat_row seat_col price status locked_by locked_until")
         .lean();
 };
 
-// Ghế thuộc một booking của user (locked_by dùng để kiểm tra quyền sở hữu)
+// locked_by dùng để kiểm tra quyền sở hữu
 const findSeatsByBooking = async ({ bookingId, userId }) => {
     return showtimeSeat
         .find({ booking_id: bookingId, locked_by: userId })
-        .select("seat_id seat_number price status locked_until")
+        .select("seat_id seat_number seat_type price status locked_until")
         .lean();
 };
 
-// Đếm ghế thuộc booking
+// Ghế đã BOOKED của booking, dùng để tạo vé
+const findBookedSeatsByBooking = async ({ bookingId, userId, session }) => {
+    return showtimeSeat
+        .find({ booking_id: bookingId, locked_by: userId, status: "BOOKED" })
+        .session(session)
+        .lean();
+};
+
 const countSeatsByBooking = async (bookingId, session) => {
     return showtimeSeat.countDocuments({ booking_id: bookingId }).session(session);
 };
 
-// Đếm ghế của booking còn đang được giữ (chưa hết hạn)
 const countHeldSeatsByBooking = async ({ bookingId, userId, session }) => {
     return showtimeSeat
         .countDocuments({
@@ -41,24 +47,13 @@ const countHeldSeatsByBooking = async ({ bookingId, userId, session }) => {
         .session(session);
 };
 
-// Đếm ghế đang được dùng (đã bán hoặc đang giữ chưa hết hạn) của suất chiếu
-const countInUseByShowtime = async (showtimeId, session) => {
-    return showtimeSeat
-        .countDocuments({
-            showtime_id: showtimeId,
-            $or: [
-                { status: "BOOKED" },
-                { status: "LOCKED", locked_until: { $gt: new Date() } },
-            ],
-        })
-        .session(session);
-};
+/* ---------- Ghi ---------- */
 
-// Tạo hàng loạt ghế cho suất chiếu, chạy lại nhiều lần không bị trùng
+// Khóa theo seat_number vì ghế được sinh từ Room (seat_id chỉ là id mới)
 const upsertManyForShowtime = async (docs, session) => {
     const ops = docs.map((doc) => ({
         updateOne: {
-            filter: { showtime_id: doc.showtime_id, seat_id: doc.seat_id },
+            filter: { showtime_id: doc.showtime_id, seat_number: doc.seat_number },
             update: { $setOnInsert: doc },
             upsert: true,
         },
@@ -67,8 +62,22 @@ const upsertManyForShowtime = async (docs, session) => {
     return showtimeSeat.bulkWrite(ops, { session });
 };
 
-const deleteByShowtime = async (showtimeId, session) => {
-    return showtimeSeat.deleteMany({ showtime_id: showtimeId }, { session });
+// Đổi giá cho ghế còn trống (ghế đã giữ/đã bán giữ nguyên giá)
+const updatePriceByType = async ({ showtimeId, seatType, price, session }) => {
+    return showtimeSeat.updateMany(
+        { showtime_id: showtimeId, seat_type: seatType, status: "AVAILABLE" },
+        { $set: { price } },
+        { session }
+    );
+};
+
+// Hủy toàn bộ ghế khi hủy suất chiếu (giữ booking_id để tra cứu)
+const cancelByShowtime = async (showtimeId, session) => {
+    return showtimeSeat.updateMany(
+        { showtime_id: showtimeId },
+        { $set: { status: "CANCELLED", locked_by: null, locked_until: null } },
+        { session }
+    );
 };
 
 // Atomic Update: giữ nhiều ghế
@@ -96,7 +105,6 @@ const lockSeats = async ({ showtimeId, seatIds, userId, bookingId, session }) =>
     );
 };
 
-// Xác nhận ghế
 const confirmSeats = async ({ bookingId, userId, session }) => {
     return showtimeSeat.updateMany(
         {
@@ -110,7 +118,6 @@ const confirmSeats = async ({ bookingId, userId, session }) => {
     );
 };
 
-// Giải phóng ghế của một booking
 const releaseSeats = async (bookingId, session) => {
     return showtimeSeat.updateMany(
         { booking_id: bookingId, status: "LOCKED" },
@@ -126,7 +133,6 @@ const releaseSeats = async (bookingId, session) => {
     );
 };
 
-// Giải phóng tất cả ghế hết hạn
 const releaseExpiredSeats = async () => {
     return showtimeSeat.updateMany(
         { status: "LOCKED", locked_until: { $lte: new Date() } },
@@ -145,11 +151,12 @@ export default {
     findSeatsForHold,
     findSeatsByShowtime,
     findSeatsByBooking,
+    findBookedSeatsByBooking,
     countSeatsByBooking,
     countHeldSeatsByBooking,
-    countInUseByShowtime,
     upsertManyForShowtime,
-    deleteByShowtime,
+    updatePriceByType,
+    cancelByShowtime,
     lockSeats,
     confirmSeats,
     releaseSeats,

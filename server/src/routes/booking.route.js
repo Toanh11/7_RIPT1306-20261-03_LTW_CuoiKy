@@ -1,10 +1,14 @@
-import express from "express"
+import express from "express";
 import BookingController from "../controllers/booking.controller.js";
-import { bookingLimiter, seatHoldLimiter } from "../middlewares/rateLimiter.js"
+import { verifyToken } from "../middlewares/auth.js";
+import { bookingLimiter, seatHoldLimiter } from "../middlewares/rateLimiter.js";
 
 const router = express.Router();
 
-router.post("/hold", BookingController.holdSeats);
+// verifyToken PHẢI đứng trước limiter thì limiter mới key theo user
+router.use(verifyToken, bookingLimiter);
+
+router.post("/hold", seatHoldLimiter, BookingController.holdSeats);
 router.get("/:bookingId/seats", BookingController.getBookingSeats);
 router.put("/:bookingId/combos", BookingController.setCombos);
 router.post("/:bookingId/voucher", BookingController.applyVoucher);

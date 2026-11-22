@@ -22,7 +22,6 @@ const shutdown = async (signal) => {
         holdCleanupTask?.stop();
 
         if (server) {
-            // Ngừng nhận request mới, chờ request đang xử lý xong
             await new Promise((resolve, reject) =>
                 server.close((err) => (err ? reject(err) : resolve()))
             );
@@ -51,7 +50,7 @@ const startServer = async () => {
             console.log(`Server running on port ${PORT}`);
         });
 
-        // Chỉ chạy cron khi chưa tắt (hữu ích khi chạy nhiều instance)
+        // Đặt RUN_CRON=false ở các instance phụ khi chạy nhiều instance
         if (process.env.RUN_CRON !== "false") {
             holdCleanupTask = releaseExpiredHoldsJob();
             console.log("Hold cleanup job started");

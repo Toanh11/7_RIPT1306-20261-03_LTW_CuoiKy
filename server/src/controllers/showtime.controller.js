@@ -2,44 +2,32 @@ import mongoose from "mongoose";
 import Booking from "../models/booking.model.js";
 import Movie from "../models/movie.model.js";
 import Room from "../models/room.model.js";
-import Showtime from "../models/showtime.model.js";
-import ShowtimeSeat from "../models/showtimeSeat.model.js";
+import Showtime, { calcEndTime } from "../models/showtime.model.js";
 import Ticket from "../models/ticket.model.js";
 import Voucher from "../models/voucher.model.js";
 import VoucherUsage from "../models/voucherUsage.model.js";
+import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
+import ShowtimeSeatService from "../services/showtimeSeat.service.js";
 
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(value);
 
-const rowLabel = (row) => {
-  let value = row;
-  let label = "";
-  while (value > 0) {
-    value -= 1;
-    label = String.fromCharCode(65 + (value % 26)) + label;
-    value = Math.floor(value / 26);
-  }
-  return label;
-};
-
 const listShowtimes = async (req, res) => {
+  const { movieId, roomId, date } = req.validated?.query ?? req.query;
   const now = new Date();
   const filter = { status: "scheduled", startTime: { $gte: now } };
-  for (const field of ["movieId", "roomId"]) {
-    if (typeof req.query[field] === "string" && isObjectId(req.query[field])) {
-      filter[field] = req.query[field];
-    }
-  }
-  if (typeof req.query.date === "string") {
-    const date = new Date(req.query.date);
-    if (Number.isNaN(date.getTime())) {
+  if (movieId) filter.movieId = movieId;
+  if (roomId) filter.roomId = roomId;
+
+  if (date) {
+    // Ngày lọc theo giờ Việt Nam (UTC+7), không phụ thuộc múi giờ phía admin
+    const dayStart = new Date(`${date}T00:00:00.000+07:00`);
+    if (Number.isNaN(dayStart.getTime())) {
       return res.status(400).json({ message: "Ngày lọc không hợp lệ" });
     }
-    const start = new Date(date);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
-    filter.startTime = { $gte: new Date(Math.max(start.getTime(), now.getTime())), $lt: end };
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    filter.startTime = { $gte: new Date(Math.max(dayStart.getTime(), now.getTime())), $lt: dayEnd };
   }
+
   const showtimes = await Showtime.find(filter)
     .populate("movieId", "title posterUrl duration genre")
     .populate("roomId", "name rows seatsPerRow vipRows")
@@ -66,55 +54,24 @@ const getSeatMap = async (req, res) => {
     _id: req.params.id,
     status: "scheduled",
     startTime: { $gt: new Date() },
-  })
-    .populate("roomId", "name rows seatsPerRow vipRows");
+  }).select("_id");
   if (!showtime) return res.status(404).json({ message: "Không tìm thấy suất chiếu đang mở" });
 
-  const now = new Date();
-  const occupiedSeats = await ShowtimeSeat.find({
+  const data = await ShowtimeSeatService.getSeatMap({
     showtimeId: showtime.id,
-    $or: [
-      { status: "confirmed" },
-      { status: "held", holdExpiresAt: { $gt: now } },
-    ],
-  }).select("seatLabel status -_id").lean();
-  const occupied = new Map(occupiedSeats.map((seat) => [seat.seatLabel, seat.status]));
-  const vipRows = new Set(showtime.roomId.vipRows);
-  const seats = [];
-
-  for (let row = 1; row <= showtime.roomId.rows; row += 1) {
-    for (let column = 1; column <= showtime.roomId.seatsPerRow; column += 1) {
-      const seatLabel = `${rowLabel(row)}${column}`;
-      seats.push({
-        seatLabel,
-        seatType: vipRows.has(row) ? "vip" : "normal",
-        price: vipRows.has(row) ? showtime.priceVip : showtime.priceNormal,
-        status: occupied.get(seatLabel) || "available",
-      });
-    }
-  }
-  return res.status(200).json({ showtimeId: showtime.id, seats });
+    userId: req.user?._id,
+  });
+  return res.status(200).json({ success: true, data });
 };
 
 const createShowtime = async (req, res) => {
-  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-  const { movieId, roomId, startTime, priceNormal, priceVip } = body;
-  if (
-    !isObjectId(movieId)
-    || !isObjectId(roomId)
-    || typeof startTime !== "string"
-    || !Number.isFinite(priceNormal)
-    || !Number.isFinite(priceVip)
-    || priceNormal <= 0
-    || priceVip <= 0
-  ) {
-    return res.status(400).json({ message: "Thông tin suất chiếu không hợp lệ" });
+  const { movieId, roomId, startTime, priceNormal, priceVip } = req.body;
+  const start = new Date(startTime);
+
+  if (Number.isNaN(start.getTime()) || start <= new Date()) {
+    return res.status(400).json({ message: "Giờ chiếu phải ở tương lai" });
   }
 
-  const start = new Date(startTime);
-  if (!Number.isFinite(start.getTime()) || start <= new Date()) {
-    return res.status(400).json({ message: "Giờ bắt đầu suất chiếu phải ở tương lai" });
-  }
   const [movie, room] = await Promise.all([
     Movie.findOne({ _id: movieId, isActive: true }),
     Room.findOne({ _id: roomId, isActive: true }),
@@ -123,23 +80,49 @@ const createShowtime = async (req, res) => {
     return res.status(404).json({ message: "Không tìm thấy phim hoặc phòng đang hoạt động" });
   }
 
-  const endTime = new Date(start.getTime() + movie.duration * 60_000);
-  const conflict = await Showtime.exists({
-    roomId,
-    status: "scheduled",
-    startTime: { $lt: endTime },
-    endTime: { $gt: start },
-  });
-  if (conflict) return res.status(409).json({ message: "Phòng đã có suất chiếu trùng giờ" });
+  const endTime = calcEndTime(start, movie.duration);
 
-  const showtime = await Showtime.create({
-    movieId,
-    roomId,
-    startTime: start,
-    endTime,
-    priceNormal,
-    priceVip,
-  });
+  const conflictResponse = (c) =>
+    res.status(409).json({
+      message: "Phòng đã có suất chiếu trùng giờ",
+      conflict: c && { id: c._id, movie: c.movieId?.title, startTime: c.startTime, endTime: c.endTime },
+    });
+
+  const session = await mongoose.startSession();
+  let showtime;
+  let conflict = null;
+
+  try {
+    await session.withTransaction(async () => {
+      conflict = null; // transaction có thể được chạy lại
+
+      // "Khóa mềm" phòng: 2 admin cùng tạo suất cho 1 phòng sẽ xung đột ghi,
+      // một bên phải chạy lại và thấy suất của bên kia. Index unique chỉ chặn
+      // trùng giờ bắt đầu y hệt, không chặn các khoảng giờ chồng lấn.
+      await Room.updateOne({ _id: roomId }, { $set: { updatedAt: new Date() } }, { session });
+
+      conflict = await Showtime.findOne({
+        roomId,
+        status: "scheduled",
+        startTime: { $lt: endTime },
+        endTime: { $gt: start },
+      }).populate("movieId", "title").session(session);
+      if (conflict) return;
+
+      [showtime] = await Showtime.create(
+        [{ movieId, roomId, startTime: start, endTime, priceNormal, priceVip }],
+        { session },
+      );
+      await ShowtimeSeatService.createSeatsForShowtime({ showtime, room, session });
+    });
+  } catch (err) {
+    if (err.code === 11000) return conflictResponse(null);
+    throw err;
+  } finally {
+    await session.endSession();
+  }
+
+  if (conflict) return conflictResponse(conflict);
   return res.status(201).json({ message: "Tạo suất chiếu thành công", showtime });
 };
 
@@ -160,11 +143,37 @@ const updateShowtime = async (req, res) => {
   if (!Object.keys(updates).length) {
     return res.status(400).json({ message: "Cần cung cấp trường hợp lệ để cập nhật" });
   }
-  const showtime = await Showtime.findByIdAndUpdate(req.params.id, updates, {
-    new: true,
-    runValidators: true,
-  });
-  if (!showtime) return res.status(404).json({ message: "Không tìm thấy suất chiếu" });
+
+  const session = await mongoose.startSession();
+  let showtime;
+  try {
+    await session.withTransaction(async () => {
+      // Chỉ sửa suất đang mở bán và chưa chiếu
+      showtime = await Showtime.findOneAndUpdate(
+        { _id: req.params.id, status: "scheduled", startTime: { $gt: new Date() } },
+        updates,
+        { new: true, runValidators: true, session },
+      );
+      if (!showtime) return;
+
+      if (updates.priceNormal !== undefined) {
+        await ShowtimeSeatRepository.updatePriceByType({
+          showtimeId: showtime._id, seatType: "normal", price: updates.priceNormal, session,
+        });
+      }
+      if (updates.priceVip !== undefined) {
+        await ShowtimeSeatRepository.updatePriceByType({
+          showtimeId: showtime._id, seatType: "vip", price: updates.priceVip, session,
+        });
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  if (!showtime) {
+    return res.status(404).json({ message: "Không tìm thấy suất chiếu hoặc suất chiếu đã đóng" });
+  }
   return res.status(200).json({ message: "Cập nhật suất chiếu thành công", showtime });
 };
 
@@ -180,32 +189,37 @@ const cancelShowtime = async (req, res) => {
       if (!showtime) return;
       if (showtime.status === "cancelled") return;
 
-      const bookingIds = await Booking.distinct("_id", {
-        showtimeId: showtime._id,
-        status: "confirmed",
-      }).session(session);
-      const now = new Date();
       showtime.status = "cancelled";
       await showtime.save({ session });
 
-      if (!bookingIds.length) return;
+      // Ghế: hủy hết, không ai giữ hay đặt được nữa
+      await ShowtimeSeatRepository.cancelByShowtime(showtime._id, session);
+
+      // Booking còn hiệu lực
+      const bookings = await Booking.find({
+        showtime_id: showtime._id,
+        status: { $in: ["PENDING", "CONFIRMED"] },
+      }).select("_id status").session(session);
+      if (!bookings.length) return;
+
+      const bookingIds = bookings.map((b) => b._id);
+      const confirmedIds = bookings.filter((b) => b.status === "CONFIRMED").map((b) => b._id);
+
       await Booking.updateMany(
-        { _id: { $in: bookingIds }, status: "confirmed" },
-        { $set: { status: "cancelled", cancelledAt: now } },
+        { _id: { $in: bookingIds } },
+        { $set: { status: "CANCELLED", cancelled_at: new Date() } },
         { session },
       );
+      if (!confirmedIds.length) return;
+
       await Ticket.updateMany(
-        { bookingId: { $in: bookingIds }, status: "valid" },
-        { $set: { status: "cancelled" } },
-        { session },
-      );
-      await ShowtimeSeat.updateMany(
-        { showtimeId: showtime._id, status: { $in: ["held", "confirmed"] } },
+        { bookingId: { $in: confirmedIds }, status: "valid" },
         { $set: { status: "cancelled" } },
         { session },
       );
 
-      const usages = await VoucherUsage.find({ bookingId: { $in: bookingIds } })
+      // Hoàn lượt dùng voucher: chỉ booking CONFIRMED mới có VoucherUsage
+      const usages = await VoucherUsage.find({ bookingId: { $in: confirmedIds } })
         .select("voucherId")
         .session(session);
       const usageCounts = new Map();
