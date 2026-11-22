@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Booking from "../models/booking.model.js";
 import Movie from "../models/movie.model.js";
 import Room from "../models/room.model.js";
-import Showtime from "../models/showtime.model.js";
+import Showtime, { calcEndTime } from "../models/showtime.model.js";
 import ShowtimeSeat from "../models/showtimeSeat.model.js";
 import Ticket from "../models/ticket.model.js";
 import Voucher from "../models/voucher.model.js";
@@ -22,24 +22,22 @@ const rowLabel = (row) => {
 };
 
 const listShowtimes = async (req, res) => {
+  const { movieId, roomId, date } = req.validated?.query ?? req.query;
   const now = new Date();
   const filter = { status: "scheduled", startTime: { $gte: now } };
-  for (const field of ["movieId", "roomId"]) {
-    if (typeof req.query[field] === "string" && isObjectId(req.query[field])) {
-      filter[field] = req.query[field];
-    }
-  }
-  if (typeof req.query.date === "string") {
-    const date = new Date(req.query.date);
-    if (Number.isNaN(date.getTime())) {
+  if (movieId) filter.movieId = movieId;
+  if (roomId) filter.roomId = roomId;
+
+  if (date) {
+    // Ngày lọc theo giờ Việt Nam (UTC+7), không phụ thuộc múi giờ phía admin
+    const dayStart = new Date(`${date}T00:00:00.000+07:00`);
+    if (Number.isNaN(dayStart.getTime())) {
       return res.status(400).json({ message: "Ngày lọc không hợp lệ" });
     }
-    const start = new Date(date);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
-    filter.startTime = { $gte: new Date(Math.max(start.getTime(), now.getTime())), $lt: end };
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    filter.startTime = { $gte: new Date(Math.max(dayStart.getTime(), now.getTime())), $lt: dayEnd };
   }
+
   const showtimes = await Showtime.find(filter)
     .populate("movieId", "title posterUrl duration genre")
     .populate("roomId", "name rows seatsPerRow vipRows")
@@ -97,24 +95,9 @@ const getSeatMap = async (req, res) => {
 };
 
 const createShowtime = async (req, res) => {
-  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
-  const { movieId, roomId, startTime, priceNormal, priceVip } = body;
-  if (
-    !isObjectId(movieId)
-    || !isObjectId(roomId)
-    || typeof startTime !== "string"
-    || !Number.isFinite(priceNormal)
-    || !Number.isFinite(priceVip)
-    || priceNormal <= 0
-    || priceVip <= 0
-  ) {
-    return res.status(400).json({ message: "Thông tin suất chiếu không hợp lệ" });
-  }
-
+  const { movieId, roomId, startTime, priceNormal, priceVip } = req.body;
   const start = new Date(startTime);
-  if (!Number.isFinite(start.getTime()) || start <= new Date()) {
-    return res.status(400).json({ message: "Giờ bắt đầu suất chiếu phải ở tương lai" });
-  }
+
   const [movie, room] = await Promise.all([
     Movie.findOne({ _id: movieId, isActive: true }),
     Room.findOne({ _id: roomId, isActive: true }),
@@ -123,24 +106,32 @@ const createShowtime = async (req, res) => {
     return res.status(404).json({ message: "Không tìm thấy phim hoặc phòng đang hoạt động" });
   }
 
-  const endTime = new Date(start.getTime() + movie.duration * 60_000);
-  const conflict = await Showtime.exists({
+  const endTime = calcEndTime(start, movie.duration);
+
+  // Hai khoảng [start, end) chồng nhau khi: bắt đầu A < kết thúc B VÀ kết thúc A > bắt đầu B
+  const conflict = await Showtime.findOne({
     roomId,
     status: "scheduled",
     startTime: { $lt: endTime },
     endTime: { $gt: start },
-  });
-  if (conflict) return res.status(409).json({ message: "Phòng đã có suất chiếu trùng giờ" });
+  }).populate("movieId", "title");
 
-  const showtime = await Showtime.create({
-    movieId,
-    roomId,
-    startTime: start,
-    endTime,
-    priceNormal,
-    priceVip,
-  });
-  return res.status(201).json({ message: "Tạo suất chiếu thành công", showtime });
+  const conflictResponse = (c) =>
+    res.status(409).json({
+      message: "Phòng đã có suất chiếu trùng giờ",
+      conflict: c && { id: c._id, movie: c.movieId?.title, startTime: c.startTime, endTime: c.endTime },
+    });
+
+  if (conflict) return conflictResponse(conflict);
+
+  try {
+    const showtime = await Showtime.create({ movieId, roomId, startTime: start, endTime, priceNormal, priceVip });
+    return res.status(201).json({ message: "Tạo suất chiếu thành công", showtime });
+  } catch (err) {
+    // 2 admin -> index unique  chặn tk admin đến sau
+    if (err.code === 11000) return conflictResponse(null);
+    throw err;
+  }
 };
 
 const updateShowtime = async (req, res) => {

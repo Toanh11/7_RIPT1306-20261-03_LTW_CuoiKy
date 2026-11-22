@@ -16,6 +16,11 @@ const messages = {
   "number.max": "{{#label}} không được vượt quá {{#limit}}",
   "date.base": "{{#label}} không phải ngày hợp lệ",
   "object.unknown": "{{#label}} không được phép",
+  "date.format": "{{#label}} không đúng định dạng ngày giờ",
+  "date.greater": "{{#label}} phải ở tương lai",
+  "number.positive": "{{#label}} phải lớn hơn 0",
+  "string.pattern.base": "{{#label}} không đúng định dạng",
+  "object.min": "Cần cung cấp ít nhất một trường để cập nhật",
 };
 
 const options = {
