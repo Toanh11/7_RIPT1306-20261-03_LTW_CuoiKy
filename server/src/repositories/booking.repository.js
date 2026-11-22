@@ -12,7 +12,7 @@ const listTicketsForUser = async (userId, page, limit) => {
   const filter = { userId };
   const [tickets, total] = await Promise.all([
     Ticket.find(filter)
-      .populate("bookingId", "bookingCode status totalPrice voucherCode")
+      .populate("bookingId", "bookingCode status totalPrice voucherCode discountAmount combos")
       .populate({
         path: "showtimeId",
         select: "startTime endTime movieId roomId",

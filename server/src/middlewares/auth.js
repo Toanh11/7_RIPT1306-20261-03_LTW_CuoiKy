@@ -46,7 +46,12 @@ const verifyToken = async (req, res, next) => {
       return res.status(401).json({ message: "Tài khoản không tồn tại hoặc đã bị khóa" });
     }
 
-    req.user = { _id: user._id, role: user.role, tokenId: decoded.tokenId };
+    req.user = {
+      id: user._id.toString(),
+      _id: user._id,
+      role: user.role,
+      tokenId: decoded.tokenId,
+    };
     return next();
   } catch (error) {
     if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {

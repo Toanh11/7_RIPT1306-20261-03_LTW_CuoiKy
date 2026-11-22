@@ -8,7 +8,7 @@ const [{ default: connect }, { default: User }, { default: Movie }, { default: R
   { default: Voucher }, { default: Showtime }, { default: ShowtimeSeat }, { default: Booking },
   { default: Ticket }, { default: VoucherUsage }, { default: Combo }, { default: RefreshToken }] =
   await Promise.all([
-    import("../config/database.config.js"),
+    import("../config/database.js"),
     import("../models/user.model.js"),
     import("../models/movie.model.js"),
     import("../models/room.model.js"),

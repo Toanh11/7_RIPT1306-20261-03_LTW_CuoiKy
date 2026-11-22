@@ -7,7 +7,7 @@ import mongoose from "mongoose";
 import nodemailer from "nodemailer";
 import test from "node:test";
 import app from "../app.js";
-import { createBooking } from "../controllers/booking.controller.js";
+import { createBooking } from "../src/controllers/booking.controller.js";
 import {
   register,
   login,
@@ -19,24 +19,26 @@ import {
   forgotPassword,
   verifyResetOtp,
   resetPassword,
-} from "../controllers/auth.controller.js";
-import { createCatalogController } from "../controllers/catalog.controller.js";
-import { validateCoupon } from "../controllers/coupon.controller.js";
-import { requireRole, verifyToken } from "../middleware/auth.middleware.js";
-import movieRoutes from "../routes/movie.routes.js";
-import roomRoutes from "../routes/room.routes.js";
-import Combo from "../models/combo.model.js";
-import Showtime from "../models/showtime.model.js";
-import ShowtimeSeat from "../models/showtimeSeat.model.js";
-import Ticket from "../models/ticket.model.js";
-import Voucher from "../models/voucher.model.js";
-import VoucherUsage from "../models/voucherUsage.model.js";
-import Movie from "../models/movie.model.js";
-import RefreshToken from "../models/refreshToken.model.js";
-import Room from "../models/room.model.js";
-import User from "../models/user.model.js";
-import Booking from "../models/booking.model.js";
-import authRoutes from "../routes/auth.routes.js";
+} from "../src/controllers/auth.controller.js";
+import { createCatalogController } from "../src/controllers/catalog.controller.js";
+import { validateCoupon } from "../src/controllers/coupon.controller.js";
+import { requireRole, verifyToken } from "../src/middlewares/auth.js";
+import bookingRoutes from "../src/routes/booking.routes.js";
+import movieRoutes from "../src/routes/movie.routes.js";
+import roomRoutes from "../src/routes/room.routes.js";
+import routes from "../src/routes/index.route.js";
+import Combo from "../src/models/combo.model.js";
+import Showtime from "../src/models/showtime.model.js";
+import ShowtimeSeat from "../src/models/showtimeSeat.model.js";
+import Ticket from "../src/models/ticket.model.js";
+import Voucher from "../src/models/voucher.model.js";
+import VoucherUsage from "../src/models/voucherUsage.model.js";
+import Movie from "../src/models/movie.model.js";
+import RefreshToken from "../src/models/refreshToken.model.js";
+import Room from "../src/models/room.model.js";
+import User from "../src/models/user.model.js";
+import Booking from "../src/models/booking.model.js";
+import authRoutes from "../src/routes/auth.routes.js";
 
 const responseStub = () => ({
   statusCode: 200,
@@ -104,6 +106,37 @@ test("TV1 authentication routes are wired", () => {
   ]) {
     assert.ok(paths.includes(endpoint), `Missing route ${endpoint}`);
   }
+});
+
+test("API route aggregator mounts auth, booking, and voucher aliases", () => {
+  const mountedRoutes = [];
+  routes({
+    use(path, router) {
+      mountedRoutes.push([path, router]);
+    },
+  });
+
+  assert.deepEqual(
+    mountedRoutes.map(([path]) => path),
+    [
+      "/api/auth",
+      "/api/bookings",
+      "/api/combos",
+      "/api/coupons",
+      "/api/vouchers",
+      "/api/movies",
+      "/api/rooms",
+      "/api/showtimes",
+    ],
+  );
+  const bookingEndpoints = bookingRoutes.stack
+    .filter((layer) => layer.route)
+    .map((layer) => `${Object.keys(layer.route.methods)[0].toUpperCase()} ${layer.route.path}`);
+  assert.deepEqual(bookingEndpoints, [
+    "POST /",
+    "GET /my-tickets",
+    "DELETE /my-tickets/:id",
+  ]);
 });
 
 test("TV1 movie and room catalog routes are wired with admin-only room reads", () => {
@@ -705,7 +738,7 @@ test("authentication middleware accepts only the current access token for an act
       { expiresIn: "5m" },
     );
     User.findById = () => ({
-      select: async () => ({ id: userId, role: "member", isActive: true }),
+      select: async () => ({ _id: userId, id: userId, role: "member", isActive: true }),
     });
     RefreshToken.findOne = async (filter) => (
       filter._id === currentTokenId
@@ -716,14 +749,17 @@ test("authentication middleware accepts only the current access token for an act
     );
 
     const currentResponse = responseStub();
-    let currentNextCalled = false;
-    await verifyToken({
+    const currentRequest = {
       headers: { authorization: `Bearer ${currentAccess}` },
-    }, currentResponse, () => {
+    };
+    let currentNextCalled = false;
+    await verifyToken(currentRequest, currentResponse, () => {
       currentNextCalled = true;
     });
     assert.equal(currentNextCalled, true);
     assert.equal(currentResponse.statusCode, 200);
+    assert.equal(currentRequest.user.id, userId);
+    assert.equal(currentRequest.user._id, userId);
 
     const previousResponse = responseStub();
     let previousNextCalled = false;
@@ -864,6 +900,15 @@ test("schema models reject invalid catalog, voucher, showtime, and booking value
     totalPrice: 100,
   });
   await assert.rejects(booking.validate(), { name: "ValidationError" });
+
+  const seat = new ShowtimeSeat({
+    showtimeId: "507f1f77bcf86cd799439012",
+    seatLabel: "A1",
+    status: "confirmed",
+    userId: "507f1f77bcf86cd799439011",
+    bookingId: "507f1f77bcf86cd799439013",
+  });
+  await seat.validate();
 
   const invalidTotals = new Booking({
     userId: "507f1f77bcf86cd799439011",
