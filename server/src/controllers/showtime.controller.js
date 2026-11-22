@@ -197,7 +197,7 @@ const cancelShowtime = async (req, res) => {
 
       // Booking còn hiệu lực
       const bookings = await Booking.find({
-        showtime_id: showtime._id,
+        showtimeId: showtime._id,
         status: { $in: ["PENDING", "CONFIRMED"] },
       }).select("_id status").session(session);
       if (!bookings.length) return;
@@ -207,7 +207,7 @@ const cancelShowtime = async (req, res) => {
 
       await Booking.updateMany(
         { _id: { $in: bookingIds } },
-        { $set: { status: "CANCELLED", cancelled_at: new Date() } },
+        { $set: { status: "CANCELLED", cancelledAt: new Date() } },
         { session },
       );
       if (!confirmedIds.length) return;
