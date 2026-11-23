@@ -1,254 +1,137 @@
 import mongoose from "mongoose";
-import { calcEndTime } from "../models/showtime.model.js";
-import BookingRepository from "../repositories/booking.repository.js";
-import MovieRepository from "../repositories/movie.repository.js";
-import RoomRepository from "../repositories/room.repository.js";
-import ShowtimeRepository from "../repositories/showtime.repository.js";
 import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
-import TicketRepository from "../repositories/ticket.repository.js";
-import VoucherRepository from "../repositories/voucher.repository.js";
-import VoucherUsageRepository from "../repositories/voucherUsage.repository.js";
-import ShowtimeSeatService from "./showtimeSeat.service.js";
+import BookingRepository from "../repositories/booking.repository.js";
 import AppError from "../utils/AppError.js";
+import { SEAT_HOLD_DURATION_MS, HOLD_GRACE_MS } from "../config/booking.js";
 
-const isObjectId = (value) => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
-
-const buildConflictError = (conflict) => {
-  const err = new AppError("Phòng đã có suất chiếu trùng giờ", 409);
-  err.conflict = conflict
-    ? {
-        id: conflict._id,
-        movie: conflict.movieId?.title,
-        startTime: conflict.startTime,
-        endTime: conflict.endTime,
-      }
-    : null;
-  return err;
-};
-
-const listShowtimes = async ({ movieId, roomId, date }) => {
-  const now = new Date();
-  const filter = { status: "scheduled", startTime: { $gte: now } };
-  if (movieId) filter.movieId = movieId;
-  if (roomId) filter.roomId = roomId;
-
-  if (date) {
-    const dayStart = new Date(`${date}T00:00:00.000+07:00`);
-    if (Number.isNaN(dayStart.getTime())) {
-      throw new AppError("Ngày lọc không hợp lệ", 400);
+const rowLabel = (row) => {
+    let value = row;
+    let label = "";
+    while (value > 0) {
+        value -= 1;
+        label = String.fromCharCode(65 + (value % 26)) + label;
+        value = Math.floor(value / 26);
     }
-    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-    filter.startTime = {
-      $gte: new Date(Math.max(dayStart.getTime(), now.getTime())),
-      $lt: dayEnd,
-    };
-  }
-
-  return ShowtimeRepository.findScheduled(filter);
+    return label;
 };
 
-const getShowtime = async (showtimeId) => {
-  if (!isObjectId(showtimeId)) {
-    throw new AppError("Mã suất chiếu không hợp lệ", 400);
-  }
-  const showtime = await ShowtimeRepository.findByIdWithDetails(showtimeId);
-  if (!showtime) {
-    throw new AppError("Không tìm thấy suất chiếu", 404);
-  }
-  return showtime;
-};
-
+// 1. Sơ đồ ghế
+// Ghế LOCKED đã hết hạn được hiển thị là AVAILABLE ngay, không cần chờ job dọn dẹp.
+// Đọc dữ liệu DB theo camelCase; key trả về cho client giữ nguyên snake_case để không vỡ API.
 const getSeatMap = async ({ showtimeId, userId }) => {
-  if (!isObjectId(showtimeId)) {
-    throw new AppError("Mã suất chiếu không hợp lệ", 400);
-  }
-  const showtime = await ShowtimeRepository.findOpenById(showtimeId);
-  if (!showtime) {
-    throw new AppError("Không tìm thấy suất chiếu đang mở", 404);
-  }
-
-  return ShowtimeSeatService.getSeatMap({
-    showtimeId: showtime.id,
-    userId,
-  });
-};
-
-const createShowtime = async ({ movieId, roomId, startTime, priceNormal, priceVip }) => {
-  const start = new Date(startTime);
-  if (Number.isNaN(start.getTime()) || start <= new Date()) {
-    throw new AppError("Giờ chiếu phải ở tương lai", 400);
-  }
-
-  const [movie, room] = await Promise.all([
-    MovieRepository.findActiveById(movieId),
-    RoomRepository.findActiveById(roomId),
-  ]);
-  if (!movie || !room) {
-    throw new AppError("Không tìm thấy phim hoặc phòng đang hoạt động", 404);
-  }
-
-  const endTime = calcEndTime(start, movie.duration);
-  const session = await mongoose.startSession();
-  let showtime;
-  let conflict = null;
-
-  try {
-    await session.withTransaction(async () => {
-      conflict = null;
-
-      // Khóa mềm phòng để tránh 2 admin tạo trùng khoảng giờ cùng lúc
-      await RoomRepository.touch(roomId, session);
-
-      conflict = await ShowtimeRepository.findOverlapping({
-        roomId,
-        startTime: start,
-        endTime,
-        session,
-      });
-      if (conflict) return;
-
-      showtime = await ShowtimeRepository.create(
-        { movieId, roomId, startTime: start, endTime, priceNormal, priceVip },
-        session
-      );
-      await ShowtimeSeatService.createSeatsForShowtime({ showtime, room, session });
-    });
-  } catch (err) {
-    if (err.code === 11000) throw buildConflictError(null);
-    throw err;
-  } finally {
-    await session.endSession();
-  }
-
-  if (conflict) throw buildConflictError(conflict);
-  return showtime;
-};
-
-const updateShowtime = async ({ showtimeId, payload }) => {
-  if (!isObjectId(showtimeId)) {
-    throw new AppError("Mã suất chiếu không hợp lệ", 400);
-  }
-
-  const body = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
-  const updates = {};
-  for (const field of ["priceNormal", "priceVip"]) {
-    if (body[field] !== undefined) {
-      if (!Number.isFinite(body[field]) || body[field] <= 0) {
-        throw new AppError(`${field} phải lớn hơn 0`, 400);
-      }
-      updates[field] = body[field];
+    if (!mongoose.isValidObjectId(showtimeId)) {
+        throw new AppError("Suất chiếu không hợp lệ", 400);
     }
-  }
-  if (!Object.keys(updates).length) {
-    throw new AppError("Cần cung cấp trường hợp lệ để cập nhật", 400);
-  }
 
-  const session = await mongoose.startSession();
-  let showtime;
-  try {
-    await session.withTransaction(async () => {
-      showtime = await ShowtimeRepository.updateScheduledById({
-        showtimeId,
-        updates,
-        session,
-      });
-      if (!showtime) return;
+    const now = new Date();
+    const rawSeats = await ShowtimeSeatRepository.findSeatsByShowtime(showtimeId);
 
-      if (updates.priceNormal !== undefined) {
-        await ShowtimeSeatRepository.updatePriceByType({
-          showtimeId: showtime._id,
-          seatType: "normal",
-          price: updates.priceNormal,
-          session,
-        });
-      }
-      if (updates.priceVip !== undefined) {
-        await ShowtimeSeatRepository.updatePriceByType({
-          showtimeId: showtime._id,
-          seatType: "vip",
-          price: updates.priceVip,
-          session,
-        });
-      }
-    });
-  } finally {
-    await session.endSession();
-  }
+    if (rawSeats.length === 0) {
+        throw new AppError("Suất chiếu chưa có sơ đồ ghế", 404);
+    }
 
-  if (!showtime) {
-    throw new AppError("Không tìm thấy suất chiếu hoặc suất chiếu đã đóng", 404);
-  }
-  return showtime;
+    const seats = rawSeats
+        .map((seat) => {
+            const lockExpired = seat.status === "LOCKED" && seat.lockedUntil <= now;
+            const status = lockExpired ? "AVAILABLE" : seat.status;
+
+            return {
+                seat_id: seat.seatId,
+                seat_number: seat.seatNumber,
+                seat_type: seat.seatType,
+                seat_row: seat.seatRow,
+                seat_col: seat.seatCol,
+                price: seat.price,
+                status,
+                // Không trả lockedBy của người khác, chỉ cho biết ghế có phải của mình không
+                is_mine:
+                    status === "LOCKED" &&
+                    !!userId &&
+                    String(seat.lockedBy) === String(userId),
+            };
+        })
+        .sort((a, b) => a.seat_row - b.seat_row || a.seat_col - b.seat_col);
+
+    const summary = seats.reduce(
+        (acc, seat) => {
+            acc.total += 1;
+            acc[seat.status.toLowerCase()] += 1;
+            return acc;
+        },
+        { total: 0, available: 0, locked: 0, booked: 0, cancelled: 0 }
+    );
+
+    return { showtime_id: showtimeId, summary, seats };
 };
 
-const cancelShowtime = async (showtimeId) => {
-  if (!isObjectId(showtimeId)) {
-    throw new AppError("Mã suất chiếu không hợp lệ", 400);
-  }
+// 2. Ghế của một booking (màn hình chọn combo)
+const getBookingSeats = async ({ bookingId, userId }) => {
+    if (!mongoose.isValidObjectId(bookingId)) {
+        throw new AppError("Booking không hợp lệ", 400);
+    }
 
-  const session = await mongoose.startSession();
-  let showtime;
-  try {
-    await session.withTransaction(async () => {
-      showtime = await ShowtimeRepository.findById(showtimeId, session);
-      if (!showtime) return;
-      if (showtime.status === "cancelled") return;
+    const seats = await ShowtimeSeatRepository.findSeatsByBooking({ bookingId, userId });
+    if (seats.length === 0) throw new AppError("Không tìm thấy ghế của booking", 404);
 
-      showtime.status = "cancelled";
-      await showtime.save({ session });
+    return {
+        seats,
+        ticket_amount: seats.reduce((sum, s) => sum + s.price, 0),
+    };
+};
 
-      await ShowtimeSeatRepository.cancelByShowtime(showtime._id, session);
+// 3. Tạo ghế cho suất chiếu từ Room (rows × seatsPerRow, vipRows)
+const buildSeatDocs = (showtime, room) => {
+    const vipRows = new Set(room.vipRows);
+    const docs = [];
 
-      const bookings = await BookingRepository.findActiveByShowtime(showtime._id, session);
-      if (!bookings.length) return;
-
-      const bookingIds = bookings.map((b) => b._id);
-      const confirmedIds = bookings
-        .filter((b) => b.status === "CONFIRMED")
-        .map((b) => b._id);
-
-      await BookingRepository.cancelManyByIds(bookingIds, session);
-      if (!confirmedIds.length) return;
-
-      await TicketRepository.cancelValidByBookingIds(confirmedIds, session);
-
-      // Hoàn lượt dùng voucher cho các đơn đã CONFIRMED
-      const usages = await VoucherUsageRepository.findByBookingIds(confirmedIds, session);
-      const usageCounts = new Map();
-      for (const usage of usages) {
-        const id = usage.voucherId.toString();
-        usageCounts.set(id, (usageCounts.get(id) || 0) + 1);
-      }
-      if (usages.length) {
-        await VoucherUsageRepository.deleteByIds(
-          usages.map(({ _id }) => _id),
-          session
-        );
-      }
-      for (const [voucherId, count] of usageCounts) {
-        const result = await VoucherRepository.decrementUsage(voucherId, count, session);
-        if (!result.modifiedCount) {
-          throw new AppError(`Không thể đồng bộ lượt dùng voucher ${voucherId}`, 409);
+    for (let row = 1; row <= room.rows; row += 1) {
+        const isVip = vipRows.has(row);
+        for (let col = 1; col <= room.seatsPerRow; col += 1) {
+            docs.push({
+                showtimeId: showtime._id,
+                roomId: room._id,
+                seatId: new mongoose.Types.ObjectId(),
+                seatNumber: `${rowLabel(row)}${col}`,
+                seatType: isVip ? "vip" : "normal",
+                seatRow: row,
+                seatCol: col,
+                price: isVip ? showtime.priceVip : showtime.priceNormal,
+                status: "AVAILABLE",
+                lockedBy: null,
+                lockedUntil: null,
+                bookingId: null,
+            });
         }
-      }
-    });
-  } finally {
-    await session.endSession();
-  }
-
-  if (!showtime) {
-    throw new AppError("Không tìm thấy suất chiếu", 404);
-  }
-  return showtime;
+    }
+    return docs;
 };
 
-const ShowtimeService = {
-  listShowtimes,
-  getShowtime,
-  getSeatMap,
-  createShowtime,
-  updateShowtime,
-  cancelShowtime,
+// Dùng session của transaction bên ngoài, không tự mở transaction mới
+const createSeatsForShowtime = async ({ showtime, room, session }) => {
+    const docs = buildSeatDocs(showtime, room);
+    if (docs.length === 0) throw new AppError("Phòng chiếu chưa có ghế", 400);
+
+    const result = await ShowtimeSeatRepository.upsertManyForShowtime(docs, session);
+    return { created: result.upsertedCount, skipped: docs.length - result.upsertedCount };
 };
 
-export default ShowtimeService;
+// 4. Dọn ghế và booking hết hạn (cho cron job)
+const releaseExpiredHolds = async () => {
+    const cutoff = new Date(Date.now() - SEAT_HOLD_DURATION_MS - HOLD_GRACE_MS);
+    const seatResult = await ShowtimeSeatRepository.releaseExpiredSeats();
+    const bookingResult = await BookingRepository.cancelExpiredPendingBookings(cutoff);
+
+    return {
+        releasedSeats: seatResult.modifiedCount,
+        cancelledBookings: bookingResult.modifiedCount,
+    };
+};
+
+const ShowtimeSeatService = {
+    getSeatMap,
+    getBookingSeats,
+    createSeatsForShowtime,
+    releaseExpiredHolds,
+};
+
+export default ShowtimeSeatService;

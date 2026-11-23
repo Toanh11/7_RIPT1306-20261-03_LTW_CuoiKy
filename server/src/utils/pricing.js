@@ -17,11 +17,12 @@ export const calculateDiscount = (voucher, subtotal) => {
     return Math.max(0, Math.min(amount, subtotal));
 };
 
+// Key trả về khớp với field của Booking model (camelCase)
 export const calculateTotals = ({ ticketAmount, comboAmount, discountAmount = 0 }) => {
     const subtotal = ticketAmount + comboAmount;
     return {
-        combo_amount: comboAmount,
-        discount_amount: discountAmount,
-        total_amount: subtotal - discountAmount,
+        comboAmount,
+        discountAmount,
+        totalAmount: subtotal - discountAmount,
     };
 };
