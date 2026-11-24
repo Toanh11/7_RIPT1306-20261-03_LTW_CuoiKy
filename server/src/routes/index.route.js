@@ -6,6 +6,7 @@ import movieRoute from "./movie.routes.js";
 import roomRoute from "./room.routes.js";
 import showtimeRoute from "./showtime.routes.js";
 import ticketRoute from "./ticket.route.js";
+import statsRoute from "./stats.routes.js"
 
 const routes = (app) => {
     app.use("/api/auth", authRoute);
@@ -17,5 +18,6 @@ const routes = (app) => {
     app.use("/api/rooms", roomRoute);
     app.use("/api/showtimes", showtimeRoute);
     app.use("/api/tickets", ticketRoute);
+    app.use("/api/stats", statsRoute);
 };
 export default routes;
