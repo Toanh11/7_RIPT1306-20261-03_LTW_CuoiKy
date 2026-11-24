@@ -61,6 +61,31 @@ const cancelBooking = async (req, res, next) => {
     }
 };
 
+const getMyTickets = async (req, res, next) => {
+    try {
+        const result = await BookingService.getMyTickets({
+            userId: req.user._id,
+            page: req.query.page,
+            limit: req.query.limit,
+        });
+        return res.status(200).json({ success: true, ...result });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const cancelMyTickets = async (req, res, next) => {
+    try {
+        const result = await BookingService.cancelBooking({
+            bookingId: req.params.id,
+            userId: req.user._id,
+        });
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
 const setCombos = async (req, res, next) => {
     try {
         const result = await BookingService.setCombos({
@@ -107,6 +132,8 @@ const BookingController = {
     removeVoucher,
     confirmBooking,
     cancelBooking,
+    getMyTickets,
+    cancelMyTickets,
 };
 
 export default BookingController;

@@ -133,6 +133,19 @@ const releaseSeats = async (bookingId, session) => {
     );
 };
 
+const releaseBookedSeats = (bookingId, session) => showtimeSeat.updateMany(
+    { booking_id: bookingId, status: "BOOKED" },
+    {
+        $set: {
+            status: "AVAILABLE",
+            locked_by: null,
+            locked_until: null,
+            booking_id: null,
+        },
+    },
+    { session }
+);
+
 const releaseExpiredSeats = async () => {
     return showtimeSeat.updateMany(
         { status: "LOCKED", locked_until: { $lte: new Date() } },
@@ -160,5 +173,6 @@ export default {
     lockSeats,
     confirmSeats,
     releaseSeats,
+    releaseBookedSeats,
     releaseExpiredSeats,
 };

@@ -27,4 +27,20 @@ const createUsage = async ({ voucherId, userId, bookingId, session }) => {
     return usage;
 };
 
-export default { findByCode, findById, incrementUsage, hasUserUsed, createUsage };
+const deleteUsageByBooking = (bookingId, session) => VoucherUsage.deleteOne({ bookingId }, { session });
+
+const decrementUsage = (voucherId, session) => Voucher.updateOne(
+    { _id: voucherId, usedCount: { $gt: 0 } },
+    { $inc: { usedCount: -1 } },
+    { session }
+);
+
+export default {
+    findByCode,
+    findById,
+    incrementUsage,
+    hasUserUsed,
+    createUsage,
+    deleteUsageByBooking,
+    decrementUsage,
+};

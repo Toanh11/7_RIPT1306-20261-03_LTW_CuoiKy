@@ -13,6 +13,10 @@ const findPendingBooking = async ({ bookingId, userId, session }) => {
     }).session(session);
 };
 
+const findBookingForUser = ({ bookingId, userId, session }) => {
+    return Booking.findOne({ _id: bookingId, user_id: userId }).session(session);
+};
+
 // Đếm booking PENDING còn trong thời gian giữ ghế của một user
 const countActivePending = async ({ userId, since, session }) => {
     return Booking.countDocuments({
@@ -40,9 +44,17 @@ const confirmBooking = async (bookingId, finalFields, session) => {
     );
 };
 
-const cancelBooking = async (bookingId, session) => {
+const cancelPendingBooking = async ({ bookingId, userId, session }) => {
     return Booking.updateOne(
-        { _id: bookingId, status: "PENDING" },
+        { _id: bookingId, user_id: userId, status: "PENDING" },
+        { $set: { status: "CANCELLED", cancelled_at: new Date() } },
+        { session }
+    );
+};
+
+const cancelConfirmedBooking = async ({ bookingId, userId, session }) => {
+    return Booking.updateOne(
+        { _id: bookingId, user_id: userId, status: "CONFIRMED" },
         { $set: { status: "CANCELLED", cancelled_at: new Date() } },
         { session }
     );
@@ -59,10 +71,12 @@ const cancelExpiredPendingBookings = async (createdBefore) => {
 const BookingRepository = {
     createBooking,
     findPendingBooking,
+    findBookingForUser,
     countActivePending,
     updatePricing,
     confirmBooking,
-    cancelBooking,
+    cancelPendingBooking,
+    cancelConfirmedBooking,
     cancelExpiredPendingBookings,
 };
 
