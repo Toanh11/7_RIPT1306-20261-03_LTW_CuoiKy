@@ -70,21 +70,21 @@ const cancelExpiredPendingBookings = async (createdBefore) => {
 
 // Các đơn còn hiệu lực của một suất chiếu (dùng khi hủy suất)
 const findActiveByShowtime = async (showtimeId, session) => {
-  return Booking.find({
-    showtimeId,
-    status: { $in: ["PENDING", "CONFIRMED"] },
-  })
-    .select("_id status voucherId")
-    .session(session);
+    return Booking.find({
+        showtimeId,
+        status: { $in: ["PENDING", "CONFIRMED"] },
+    })
+        .select("_id status voucherId")
+        .session(session);
 };
 
 // Hủy hàng loạt đơn theo danh sách ID
 const cancelManyByIds = async (bookingIds, session) => {
-  return Booking.updateMany(
-    { _id: { $in: bookingIds }, status: { $in: ["PENDING", "CONFIRMED"] } },
-    { $set: { status: "CANCELLED", cancelledAt: new Date() } },
-    { session }
-  );
+    return Booking.updateMany(
+        { _id: { $in: bookingIds }, status: { $in: ["PENDING", "CONFIRMED"] } },
+        { $set: { status: "CANCELLED", cancelledAt: new Date() } },
+        { session }
+    );
 };
 
 const BookingRepository = {
@@ -99,7 +99,6 @@ const BookingRepository = {
     cancelExpiredPendingBookings,
     findActiveByShowtime,
     cancelManyByIds,
-
 };
 
 export default BookingRepository;

@@ -26,6 +26,9 @@ const ticketSchema = new mongoose.Schema({
 
   status: { type: String, enum: ["valid", "used", "cancelled"], default: "valid" },
   usedAt: { type: Date, default: null },
+  usedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },       // admin đã soát vé
+  checkInMethod: { type: String, enum: ["qr", "code"], default: null },                // soát bằng QR hay nhập mã
+  cancelledAt: { type: Date, default: null },
   cancelledAt: { type: Date, default: null },
 }, { timestamps: true });
 

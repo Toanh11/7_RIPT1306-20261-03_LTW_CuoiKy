@@ -4,15 +4,19 @@ import BookingRepository from "../repositories/booking.repository.js";
 import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
 import ComboRepository from "../repositories/combo.repository.js";
 import VoucherRepository from "../repositories/voucher.repository.js";
+import VoucherUsageRepository from "../repositories/voucherUsage.repository.js";
 import TicketRepository from "../repositories/ticket.repository.js";
 import AppError from "../utils/AppError.js";
 import { calculateDiscount, calculateTotals } from "../utils/pricing.js";
 import {
-    BOOKING_CANCELLATION_CUTOFF_HOURS,
+    CANCEL_BEFORE_SHOWTIME_MS,
     MAX_PENDING_BOOKINGS,
     MAX_SEATS_PER_BOOKING,
     SEAT_HOLD_DURATION_MS,
 } from "../config/booking.js";
+
+// Chỉ để hiển thị cho client, suy ra từ CANCEL_BEFORE_SHOWTIME_MS
+const CANCEL_CUTOFF_HOURS = CANCEL_BEFORE_SHOWTIME_MS / (60 * 60 * 1000);
 
 /* ---------------- Helpers ---------------- */
 
@@ -420,7 +424,10 @@ const confirmBooking = async ({ bookingId, userId }) => {
     }
 };
 
-/* ---------------- 5. Hủy ---------------- */
+/* ---------------- 5. Hủy cả booking ---------------- */
+// PENDING: nhả ghế đang giữ.
+// CONFIRMED: chỉ hủy khi còn cách giờ chiếu ít nhất CANCEL_BEFORE_SHOWTIME_MS,
+// nhả ghế, hủy vé, hoàn lượt voucher.
 
 const cancelBooking = async ({ bookingId, userId }) => {
     if (!mongoose.isValidObjectId(bookingId)) {
@@ -458,28 +465,33 @@ const cancelBooking = async ({ bookingId, userId }) => {
             const showtime = await Showtime.findById(booking.showtimeId).session(session);
             if (!showtime) throw new AppError("Không tìm thấy suất chiếu", 404);
 
-            const cutoffTime = showtime.startTime.getTime()
-                - BOOKING_CANCELLATION_CUTOFF_HOURS * 60 * 60 * 1000;
-            if (Date.now() >= cutoffTime) {
+            if (showtime.startTime.getTime() - Date.now() < CANCEL_BEFORE_SHOWTIME_MS) {
                 throw new AppError(
-                    `Chỉ có thể hủy vé trước giờ chiếu ít nhất ${BOOKING_CANCELLATION_CUTOFF_HOURS} giờ`,
+                    `Chỉ có thể hủy vé trước giờ chiếu ít nhất ${CANCEL_CUTOFF_HOURS} giờ`,
                     409
                 );
             }
 
             await ShowtimeSeatRepository.releaseBookedSeats(bookingId, session);
-            await TicketRepository.cancelByBooking(bookingId, userId, session);
+            await TicketRepository.cancelValidByBookingIds([bookingId], session);
 
+            // Hoàn lượt voucher đã tiêu thụ lúc xác nhận
             if (booking.voucherId) {
-                const usage = await VoucherRepository.deleteUsageByBooking(bookingId, session);
-                if (usage.deletedCount > 0) {
-                    const voucherResult = await VoucherRepository.decrementUsage(
-                        booking.voucherId,
-                        1,
+                const usages = await VoucherUsageRepository.findByBookingIds([bookingId], session);
+                if (usages.length > 0) {
+                    await VoucherUsageRepository.deleteByIds(
+                        usages.map(({ _id }) => _id),
                         session
                     );
-                    if (voucherResult.modifiedCount !== 1) {
-                        throw new Error("Không thể đồng bộ lượt dùng voucher khi hủy booking");
+                    for (const usage of usages) {
+                        const voucherResult = await VoucherRepository.decrementUsage(
+                            usage.voucherId,
+                            1,
+                            session
+                        );
+                        if (voucherResult.modifiedCount !== 1) {
+                            throw new AppError("Không thể hoàn lượt dùng voucher", 409);
+                        }
                     }
                 }
             }
@@ -550,7 +562,7 @@ const getMyTickets = async ({ userId, page = 1, limit = 100 }) => {
             total,
             pages: Math.ceil(total / ticketsLimit),
         },
-        cancellationCutoffHours: BOOKING_CANCELLATION_CUTOFF_HOURS,
+        cancellationCutoffHours: CANCEL_CUTOFF_HOURS,
     };
 };
 
