@@ -160,6 +160,22 @@ const releaseExpiredSeats = async () => {
     );
 };
 
+// Trả ghế đã BOOKED về trống khi hủy vé lẻ
+const releaseBookedSeat = async ({ showtimeSeatId, bookingId, session }) => {
+    return showtimeSeat.updateOne(
+        { _id: showtimeSeatId, bookingId, status: "BOOKED" },
+        {
+            $set: {
+                status: "AVAILABLE",
+                lockedBy: null,
+                lockedUntil: null,
+                bookingId: null,
+            },
+        },
+        { session }
+    );
+};
+
 export default {
     findSeatsForHold,
     findSeatsByShowtime,
@@ -175,4 +191,5 @@ export default {
     releaseSeats,
     releaseBookedSeats,
     releaseExpiredSeats,
+    releaseBookedSeat,
 };

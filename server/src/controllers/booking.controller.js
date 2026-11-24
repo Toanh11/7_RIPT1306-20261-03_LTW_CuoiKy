@@ -3,7 +3,7 @@ import ShowtimeSeatService from "../services/showtimeSeat.service.js";
 
 const holdSeats = async (req, res, next) => {
     try {
-        const { showtimeId, seatIds } = req.body;
+        const { showtimeId, seatIds } = req.body ?? {};
         const result = await BookingService.holdSeats({
             userId: req.user._id,
             showtimeId,
@@ -91,7 +91,7 @@ const setCombos = async (req, res, next) => {
         const result = await BookingService.setCombos({
             bookingId: req.params.bookingId,
             userId: req.user._id,
-            items: req.body.combos, // [{ comboId, quantity }]
+            items: req.body?.combos, 
         });
         return res.status(200).json(result);
     } catch (error) {
@@ -104,7 +104,7 @@ const applyVoucher = async (req, res, next) => {
         const result = await BookingService.applyVoucher({
             bookingId: req.params.bookingId,
             userId: req.user._id,
-            code: req.body.code,
+            code: req.body?.code,
         });
         return res.status(200).json(result);
     } catch (error) {
