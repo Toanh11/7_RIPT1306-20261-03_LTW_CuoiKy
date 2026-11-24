@@ -32,6 +32,11 @@ app.use("/api", globalLimiter);
 app.use(express.json({ limit: "10kb" }));
 
 app.use(logger);
+
+app.get("/api/health", (req, res) => {
+    res.status(200).json({ status: "ok", message: "Thành công" });
+});
+
 routes(app);
 app.use(notFound);
 app.use(errorHandler);

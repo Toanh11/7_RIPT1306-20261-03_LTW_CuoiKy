@@ -1,4 +1,62 @@
-import HomePage from './pages/HomePage.jsx'
+import { Navigate, Route, Routes } from "react-router-dom";
+import AdminLayout from "./layouts/AdminLayout";
+import MainLayout from "./layouts/MainLayout";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import HomePage from "./pages/HomePage";
+import LoginPage from "./pages/LoginPage";
+import MyTicketsPage from "./pages/MyTicketsPage";
+import MovieDetailPage from "./pages/MovieDetailPage";
+import RegisterPage from "./pages/RegisterPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+import AdminHomePage from "./pages/admin/AdminHomePage";
+import MovieFormPage from "./pages/admin/MovieFormPage";
+import MovieListPage from "./pages/admin/MovieListPage";
+import RoomFormPage from "./pages/admin/RoomFormPage";
+import RoomListPage from "./pages/admin/RoomListPage";
+import VoucherFormPage from "./pages/admin/VoucherFormPage";
+import VoucherListPage from "./pages/admin/VoucherListPage";
+import ProtectedRoute from "./components/ProtectedRoute";
+import AdminShowtimesPage from "./pages/AdminShowtimesPage";
 
-const App = () => <HomePage />
-export default App
+const NotFoundPage = () => (
+  <section className="not-found page-container">
+    <span className="eyebrow">404 · KHÔNG TÌM THẤY</span>
+    <h1>Trang này đã rời rạp.</h1>
+    <p>Đường dẫn bạn truy cập không tồn tại hoặc đã được thay đổi.</p>
+    <a className="button button--primary" href="/">Về trang chủ</a>
+  </section>
+);
+
+const App = () => (
+  <Routes>
+    <Route element={<MainLayout />}>
+      <Route index element={<HomePage />} />
+      <Route path="movies/:id" element={<MovieDetailPage />} />
+      <Route path="login" element={<LoginPage />} />
+      <Route path="register" element={<RegisterPage />} />
+      <Route path="verify-email" element={<VerifyEmailPage />} />
+      <Route path="forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="my-tickets" element={<ProtectedRoute><MyTicketsPage /></ProtectedRoute>} />
+      <Route
+        path="admin"
+        element={<ProtectedRoute adminOnly><AdminLayout /></ProtectedRoute>}
+      >
+        <Route index element={<AdminHomePage />} />
+        <Route path="movies" element={<MovieListPage />} />
+        <Route path="movies/new" element={<MovieFormPage />} />
+        <Route path="movies/:id/edit" element={<MovieFormPage />} />
+        <Route path="rooms" element={<RoomListPage />} />
+        <Route path="rooms/new" element={<RoomFormPage />} />
+        <Route path="rooms/:id/edit" element={<RoomFormPage />} />
+        <Route path="showtimes" element={<AdminShowtimesPage />} />
+        <Route path="vouchers" element={<VoucherListPage />} />
+        <Route path="vouchers/new" element={<VoucherFormPage />} />
+        <Route path="vouchers/:id/edit" element={<VoucherFormPage />} />
+        <Route path="*" element={<Navigate to="/admin" replace />} />
+      </Route>
+      <Route path="*" element={<NotFoundPage />} />
+    </Route>
+  </Routes>
+);
+
+export default App;

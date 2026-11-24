@@ -40,10 +40,12 @@ const bookingSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+bookingSchema.path("totalAmount").validate(function (value) {
+    return Math.abs(value - (this.ticketAmount + this.comboAmount - this.discountAmount)) < 0.01;
+}, "Tổng tiền phải bằng tiền vé cộng combo trừ đi số tiền giảm giá");
+
 bookingSchema.index({ status: 1, createdAt: 1 });      // job dọn booking hết hạn
 bookingSchema.index({ showtimeId: 1, status: 1 });     // hủy suất chiếu
 bookingSchema.index({ userId: 1, createdAt: -1 });     // lịch sử đặt vé
 
-const booking = mongoose.model("Booking", bookingSchema);
-
-export default booking;
+export default mongoose.models.Booking || mongoose.model("Booking", bookingSchema);

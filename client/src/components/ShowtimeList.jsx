@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 
-const TZ = "Asia/Ha_Noi";
+const TZ = "Asia/Ho_Chi_Minh";
 const dayKey = (value) => new Date(value).toLocaleDateString("en-CA", { timeZone: TZ }); // YYYY-MM-DD
 const dayLabel = (value) =>
   new Date(value).toLocaleDateString("vi-VN", { timeZone: TZ, weekday: "long", day: "2-digit", month: "2-digit" });

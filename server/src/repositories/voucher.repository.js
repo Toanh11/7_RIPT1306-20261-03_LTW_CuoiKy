@@ -35,4 +35,14 @@ const decrementUsage = async (voucherId, count, session) => {
     );
 };
 
-export default { findByCode, findById, incrementUsage, hasUserUsed, createUsage, decrementUsage };
+const deleteUsageByBooking = (bookingId, session) => VoucherUsage.deleteOne({ bookingId }, { session });
+
+export default {
+    findByCode,
+    findById,
+    incrementUsage,
+    hasUserUsed,
+    createUsage,
+    deleteUsageByBooking,
+    decrementUsage,
+};

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
-import connect from "../config/database.config.js";
+import connect from "../config/database.js";
 import User from "../models/user.model.js";
 import Movie from "../models/movie.model.js";
 import Room from "../models/room.model.js";

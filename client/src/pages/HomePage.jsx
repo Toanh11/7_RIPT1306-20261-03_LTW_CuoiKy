@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService } from "../services";
@@ -18,7 +18,6 @@ const PAGE_SIZE = 8; // 4 cột x 2 hàng
 const HomePage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [resetKey, setResetKey] = useState(0); // đổi để dựng lại ô tìm kiếm khi bấm "Xóa bộ lọc"
-  const listRef = useRef(null);
 
   const status = searchParams.get("status") === "comingSoon" ? "comingSoon" : "nowShowing";
   const search = searchParams.get("search") ?? "";
@@ -84,43 +83,43 @@ const HomePage = () => {
   }
 
   return (
-    <div className="page">
-      <section className="hero">
-        <h1>
-          Xem phim đỉnh,
-          <br />
-          đặt vé <em>trong 30 giây</em>
-        </h1>
-        <p>Chọn phim, chọn suất, chọn ghế yêu thích — mọi thứ gọn gàng trên một màn hình.</p>
-        <button type="button" className="btn" onClick={() => listRef.current?.scrollIntoView({ behavior: "smooth" })}>
-          Đặt vé ngay ▸
-        </button>
+    <>
+      <section className="hero-banner">
+        <div className="hero-banner__orb hero-banner__orb--one" />
+        <div className="hero-banner__orb hero-banner__orb--two" />
+        <div className="page-container hero-banner__content">
+          <span className="eyebrow">TRẢI NGHIỆM ĐIỆN ẢNH</span>
+          <h1>Xem phim đỉnh,<br /><span>đặt vé trong 30 giây</span></h1>
+          <p>Chọn phim, chọn suất, chọn ghế yêu thích — mọi thứ gọn gàng trên một màn hình.</p>
+          <a className="button button--primary" href="#movie-list">Đặt vé ngay →</a>
+        </div>
       </section>
 
-      <section ref={listRef} aria-label="Danh sách phim">
-        <div role="tablist" aria-label="Loại phim" className="tabs">
-          {TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={status === tab.value}
-              className={status === tab.value ? "on" : ""}
-              onClick={() => updateParams({ status: tab.value })}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="tools">
-          <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
-          <FilterBar genre={genre} date={date} onChange={(changes) => updateParams(changes)} onClear={clearFilters} />
+      <section id="movie-list" className="page-container section-block">
+        <div className="movie-tools">
+          <div role="tablist" aria-label="Loại phim" className="movie-tabs">
+            {TABS.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={status === tab.value}
+                onClick={() => updateParams({ status: tab.value })}
+                className={status === tab.value ? "is-active" : ""}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div className="movie-filters">
+            <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
+            <FilterBar genre={genre} date={date} onChange={(changes) => updateParams(changes)} onClear={clearFilters} />
+          </div>
         </div>
 
         {content}
       </section>
-    </div>
+    </>
   );
 };
 

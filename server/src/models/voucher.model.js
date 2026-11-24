@@ -1,7 +1,16 @@
 import mongoose from "mongoose";
 
 const voucherSchema = new mongoose.Schema({
-  code: { type: String, required: true, unique: true, trim: true, uppercase: true, maxlength: 40 },
+  code: {
+    type: String,
+    required: true,
+    unique: true,
+    trim: true,
+    uppercase: true,
+    minlength: 2,
+    maxlength: 40,
+    match: [/^[A-Z0-9_-]+$/, "Mã voucher chỉ được gồm chữ A-Z, số, gạch ngang hoặc gạch dưới"],
+  },
   description: { type: String, trim: true, default: "" },
   discountType: { type: String, required: true, enum: ["percent", "fixed"] },
   discountValue: { type: Number, required: true, min: 0 },
@@ -12,10 +21,6 @@ const voucherSchema = new mongoose.Schema({
     type: Number,
     min: [1, "Số tiền giảm tối đa phải lớn hơn 0"],
     default: null,
-    required: [
-      function () { return this.discountType === "percent"; },
-      "Voucher giảm theo % phải có số tiền giảm tối đa",
-    ],
   },
 
   startDate: { type: Date, required: true },
@@ -26,9 +31,8 @@ const voucherSchema = new mongoose.Schema({
 }, { timestamps: true, collection: "vouchers" });
 
 // Voucher fixed không dùng mức tối đa, đưa về null cho dữ liệu sạch
-voucherSchema.pre("validate", function (next) {
+voucherSchema.pre("validate", function () {
   if (this.discountType === "fixed") this.maxDiscountAmount = null;
-  next();
 });
 
 voucherSchema.path("discountValue").validate(function (value) {

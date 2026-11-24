@@ -1,0 +1,75 @@
+import { useState } from "react";
+import { Link, NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import { useToast } from "../components/Toast";
+import Button from "../components/Button";
+
+const MainLayout = () => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const { showToast } = useToast();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      showToast("Bạn đã đăng xuất");
+    } catch (error) {
+      showToast(error.message || "Không thể kết thúc phiên trên máy chủ", "error");
+    }
+  };
+
+  const closeMenu = () => setMenuOpen(false);
+
+  return (
+    <div className="app-shell">
+      <header className="site-header">
+        <div className="site-header__inner">
+          <Link className="brand" to="/" onClick={closeMenu} aria-label="RedCine - trang chủ">
+            <span className="brand__mark">▶</span>
+            <span>RED<span className="brand__accent">CINE</span></span>
+          </Link>
+          <button
+            className="mobile-menu-toggle"
+            type="button"
+            aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+          <nav className={`main-nav${menuOpen ? " main-nav--open" : ""}`} aria-label="Điều hướng chính">
+            <NavLink to="/" end onClick={closeMenu}>Trang chủ</NavLink>
+            {user && <NavLink to="/my-tickets" onClick={closeMenu}>Vé của tôi</NavLink>}
+            {user?.role === "admin" && <NavLink to="/admin" onClick={closeMenu}>Quản trị</NavLink>}
+            <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label="Đổi giao diện">
+              {theme === "dark" ? "☀" : "☾"}
+              <span className="theme-toggle__label">{theme === "dark" ? "Sáng" : "Tối"}</span>
+            </button>
+            {!user && <NavLink className="nav-login" to="/login" onClick={closeMenu}>Đăng nhập</NavLink>}
+            {user && (
+              <div className="nav-user">
+                <span className="nav-user__name">{user.name}</span>
+                <Button variant="ghost" className="nav-user__logout" onClick={handleLogout}>Đăng xuất</Button>
+              </div>
+            )}
+          </nav>
+        </div>
+      </header>
+      <main className="site-main"><Outlet /></main>
+      <footer className="site-footer">
+        <div className="site-footer__inner">
+          <Link className="brand brand--footer" to="/">
+            <span className="brand__mark">R</span><span>RED<span className="brand__accent">CINE</span></span>
+          </Link>
+          <p>© 2026 REDCINE · Rạp chiếu phim mini</p>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default MainLayout;

@@ -1,6 +1,7 @@
 import axios from "axios";
 
 export const TOKEN_KEY = "token";
+export const REFRESH_TOKEN_KEY = "refreshToken";
 
 
 export class ApiError extends Error {

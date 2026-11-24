@@ -1,11 +1,3 @@
-import { Router } from "express";
-import { cancelMyTicket, createBooking, getMyTickets } from "../controllers/booking.controller.js";
-import { verifyToken } from "../middlewares/auth.js";
+import bookingRoute from "./booking.route.js";
 
-const router = Router();
-
-router.post("/", verifyToken, createBooking);
-router.get("/my-tickets", verifyToken, getMyTickets);
-router.delete("/my-tickets/:id", verifyToken, cancelMyTicket);
-
-export default router;
+export default bookingRoute;

@@ -1,116 +1,122 @@
+import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService, showtimeService } from "../services";
-import Poster from "../components/Poster";
-import ShowtimeList from "../components/ShowtimeList";
 import Spinner from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
 
-const STATUS_LABEL = { nowShowing: "Đang chiếu", comingSoon: "Sắp chiếu", ended: "Đã kết thúc" };
+const formatTime = (value) => new Intl.DateTimeFormat("vi-VN", {
+  hour: "2-digit",
+  minute: "2-digit",
+}).format(new Date(value));
 
-// youtubeId có thể là mã 11 ký tự hoặc cả đường dẫn YouTube; lấy ra mã.
-const toYoutubeId = (value = "") => value.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)?.[1] ?? value.trim();
+const formatDate = (value) => new Intl.DateTimeFormat("vi-VN", {
+  weekday: "long",
+  day: "2-digit",
+  month: "2-digit",
+}).format(new Date(value));
+
+const EMPTY_SHOWTIMES = [];
 
 const MovieDetailPage = () => {
   const { id } = useParams();
-  const movieQuery = useFetch((config) => movieService.getMovieById(id, config), [id]);
-  const showtimeQuery = useFetch((config) => showtimeService.getShowtimes({ movieId: id }, config), [id]);
 
-  if (movieQuery.loading) return <Spinner />;
+  const movieState = useFetch(
+    (config) => movieService.getMovieById(id, config),
+    [id]
+  );
+  const showtimeState = useFetch(
+    (config) => showtimeService.getShowtimes({ movieId: id }, config),
+    [id]
+  );
 
-  const movie = movieQuery.data?.movie;
-  const notFound = !movie || [400, 404].includes(movieQuery.error?.status);
+  const movie = movieState.data?.movie;
+  const showtimes = showtimeState.data?.showtimes ?? EMPTY_SHOWTIMES;
 
-  if (movieQuery.error && !notFound) {
+  const showtimesByDate = useMemo(() => {
+    const groups = new Map();
+    showtimes.forEach((showtime) => {
+      const date = new Date(showtime.startTime);
+      const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+      if (!groups.has(key)) groups.set(key, { date, showtimes: [] });
+      groups.get(key).showtimes.push(showtime);
+    });
+    return [...groups.values()];
+  }, [showtimes]);
+
+  if (movieState.loading) return <Spinner className="page-container" label="Đang tải phim..." />;
+  if (movieState.error) {
     return (
-      <div role="alert" className="center">
-        <p className="alert" style={{ display: "inline-block" }}>{movieQuery.error.message}</p>
-        <div style={{ marginTop: 12 }}>
-          <button type="button" onClick={movieQuery.refetch} className="btn">
-            Thử lại
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (notFound) {
-    return (
-      <div className="page">
-        <EmptyState title="Không tìm thấy phim" message="Phim không tồn tại hoặc đã ngừng hoạt động." icon="🔍">
-          <Link to="/" className="btn">
-            Về trang chủ
-          </Link>
+      <section className="page-container section-block">
+        <EmptyState title="Không thể tải phim" description={movieState.error.message}>
+          <Link className="button button--primary" to="/">Về trang chủ</Link>
         </EmptyState>
-      </div>
+      </section>
     );
   }
-
-  const { title, genre = [], duration, description, youtubeId, status, releaseDate } = movie;
-  const showtimes = showtimeQuery.data?.showtimes ?? [];
-
-  let showtimeContent;
-  if (showtimeQuery.loading) {
-    showtimeContent = <Spinner size="sm" label="Đang tải suất chiếu..." />;
-  } else if (showtimeQuery.error) {
-    showtimeContent = (
-      <div role="alert" className="center">
-        <p className="alert" style={{ display: "inline-block" }}>{showtimeQuery.error.message}</p>
-        <div style={{ marginTop: 12 }}>
-          <button type="button" onClick={showtimeQuery.refetch} className="btn">
-            Thử lại
-          </button>
-        </div>
-      </div>
-    );
-  } else if (showtimes.length === 0) {
-    showtimeContent = (
-      <div className="box">
-        <p className="muted" style={{ margin: 0 }}>Chưa có suất chiếu. Hãy quay lại sau nhé!</p>
-      </div>
-    );
-  } else {
-    showtimeContent = <ShowtimeList showtimes={showtimes} />;
-  }
+  if (!movie) return null;
 
   return (
-    <article className="page">
-      <Link to="/" className="back">
-        ← Về trang chủ
-      </Link>
-      <div className="two">
-        <div>
-          <Poster movie={movie} showTag={false} />
-        </div>
-        <div>
-          <span className={`st ${status === "ended" ? "x" : ""}`}>{STATUS_LABEL[status] ?? "Phim"}</span>
-          <h1 style={{ marginTop: 10 }}>{title}</h1>
-          <p className="muted">
-            {[genre.join(", "), duration ? `${duration} phút` : "", releaseDate ? `Khởi chiếu ${new Date(releaseDate).toLocaleDateString("vi-VN")}` : ""]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {description && <p style={{ whiteSpace: "pre-line" }}>{description}</p>}
+    <section className="page-container section-block movie-detail">
+      <Link className="back-link" to="/">← Quay lại danh sách</Link>
+      <div className="movie-detail__layout">
+        <aside className="movie-detail__poster">
+          {movie.posterUrl
+            ? <img src={movie.posterUrl} alt={`Poster phim ${movie.title}`} />
+            : <div className="poster-placeholder"><span>{movie.title}</span></div>}
+        </aside>
 
-          <div className="trailer">
-            {youtubeId ? (
+        <div className="movie-detail__content">
+          <span className="status-pill status-pill--confirmed">
+            {movie.status === "nowShowing" ? "Đang chiếu" : movie.status === "comingSoon" ? "Sắp chiếu" : "Đã kết thúc"}
+          </span>
+          <h1>{movie.title}</h1>
+          <p className="movie-detail__meta">
+            {(movie.genre || []).join(" · ")}
+            {movie.duration ? ` · ${movie.duration} phút` : ""}
+          </p>
+          <p className="movie-detail__description">
+            {movie.description || "Một hành trình điện ảnh đầy cảm xúc, dành cho khán giả yêu thích trải nghiệm chiếu phim trên màn ảnh lớn."}
+          </p>
+
+          {movie.youtubeId && (
+            <div className="movie-trailer">
               <iframe
-                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(toYoutubeId(youtubeId))}`}
-                title={`Trailer phim ${title}`}
-                loading="lazy"
+                src={`https://www.youtube-nocookie.com/embed/${movie.youtubeId}`}
+                title={`Trailer ${movie.title}`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
-            ) : (
-              <p className="muted">Phim chưa có trailer.</p>
-            )}
-          </div>
+            </div>
+          )}
 
-          <h2>Suất chiếu</h2>
-          {showtimeContent}
+          <div className="movie-showtimes">
+            <h2>Suất chiếu</h2>
+            {showtimeState.loading && <Spinner label="Đang tải suất chiếu..." />}
+            {!showtimeState.loading && showtimesByDate.length === 0 && (
+              <div className="inline-hint">Chưa có suất chiếu. Hãy quay lại sau.</div>
+            )}
+            {showtimesByDate.map((group) => (
+              <div className="showtime-group" key={group.date.toISOString()}>
+                <strong>{formatDate(group.date)}</strong>
+                <div className="showtime-chips">
+                  {group.showtimes.map((showtime) => (
+                    <button
+                      className="showtime-chip"
+                      type="button"
+                      key={showtime._id}
+                      onClick={() => window.alert(`Đã chọn suất chiếu lúc ${formatTime(showtime.startTime)}. Luồng đặt ghế đang được cập nhật.`)}
+                    >
+                      {formatTime(showtime.startTime)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-    </article>
+    </section>
   );
 };
 

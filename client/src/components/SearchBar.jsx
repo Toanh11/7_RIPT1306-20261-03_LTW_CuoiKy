@@ -15,17 +15,17 @@ const SearchBar = ({ initialValue = "", onSearch }) => {
   }, [debounced, onSearch]);
 
   return (
-    <div role="search" className="search">
-      <label htmlFor="movie-search" className="lbl">
-        Tìm phim
+    <div role="search" className="search-bar">
+      <label htmlFor="movie-search" className="sr-only">
+        Tìm phim theo tên
       </label>
       <input
         id="movie-search"
         type="search"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Tìm kiếm phim…"
-        className="field"
+        placeholder="Tìm phim theo tên..."
+        className="filter-control"
       />
     </div>
   );

@@ -8,6 +8,8 @@ const router = express.Router();
 // verifyToken PHẢI đứng trước limiter thì limiter mới key theo user
 router.use(verifyToken, bookingLimiter);
 
+router.get("/my-tickets", BookingController.getMyTickets);
+router.delete("/my-tickets/:id", BookingController.cancelMyTickets);
 router.post("/hold", seatHoldLimiter, BookingController.holdSeats);
 router.get("/:bookingId/seats", BookingController.getBookingSeats);
 router.put("/:bookingId/combos", BookingController.setCombos);

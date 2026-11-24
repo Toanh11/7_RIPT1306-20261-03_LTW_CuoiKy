@@ -49,6 +49,14 @@ const updateScheduledById = async ({ showtimeId, updates, session }) => {
   );
 };
 
+const cancelScheduledById = async (showtimeId, session) => {
+  return Showtime.findOneAndUpdate(
+    { _id: showtimeId, status: "scheduled" },
+    { $set: { status: "cancelled" } },
+    { new: true, session }
+  );
+};
+
 const ShowtimeRepository = {
   findScheduled,
   findByIdWithDetails,
@@ -57,6 +65,7 @@ const ShowtimeRepository = {
   findOverlapping,
   create,
   updateScheduledById,
+  cancelScheduledById,
 };
 
 export default ShowtimeRepository;

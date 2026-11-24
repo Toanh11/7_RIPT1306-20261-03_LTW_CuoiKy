@@ -1,0 +1,45 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+
+const ToastContext = createContext(null);
+let toastId = 0;
+
+const ToastItem = ({ toast, onDismiss }) => {
+  useEffect(() => {
+    const timer = window.setTimeout(() => onDismiss(toast.id), 3600);
+    return () => window.clearTimeout(timer);
+  }, [toast.id, onDismiss]);
+
+  return (
+    <div className={`toast toast--${toast.type}`} role="status">
+      <span>{toast.message}</span>
+      <button type="button" aria-label="Đóng thông báo" onClick={() => onDismiss(toast.id)}>×</button>
+    </div>
+  );
+};
+
+export const ToastProvider = ({ children }) => {
+  const [toasts, setToasts] = useState([]);
+  const dismiss = useCallback((id) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+  const showToast = useCallback((message, type = "success") => {
+    const id = ++toastId;
+    setToasts((current) => [...current, { id, message, type }]);
+  }, []);
+  const value = useMemo(() => ({ showToast }), [showToast]);
+
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <div className="toast-region" aria-live="polite" aria-relevant="additions">
+        {toasts.map((toast) => <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />)}
+      </div>
+    </ToastContext.Provider>
+  );
+};
+
+export const useToast = () => {
+  const context = useContext(ToastContext);
+  if (!context) throw new Error("useToast phải được dùng bên trong ToastProvider");
+  return context;
+};

@@ -31,22 +31,22 @@ const getSeatMap = async ({ showtimeId, userId }) => {
 
     const seats = rawSeats
         .map((seat) => {
-            const lockExpired = seat.status === "LOCKED" && seat.locked_until <= now;
+            const lockExpired = seat.status === "LOCKED" && seat.lockedUntil <= now;
             const status = lockExpired ? "AVAILABLE" : seat.status;
 
             return {
-                seat_id: seat.seat_id,
-                seat_number: seat.seat_number,
-                seat_type: seat.seat_type,
-                seat_row: seat.seat_row,
-                seat_col: seat.seat_col,
+                seat_id: seat.seatId,
+                seat_number: seat.seatNumber,
+                seat_type: seat.seatType,
+                seat_row: seat.seatRow,
+                seat_col: seat.seatCol,
                 price: seat.price,
                 status,
                 // Không trả locked_by của người khác, chỉ cho biết ghế có phải của mình không
                 is_mine:
                     status === "LOCKED" &&
                     !!userId &&
-                    String(seat.locked_by) === String(userId),
+                    String(seat.lockedBy) === String(userId),
             };
         })
         .sort((a, b) => a.seat_row - b.seat_row || a.seat_col - b.seat_col);
@@ -87,18 +87,18 @@ const buildSeatDocs = (showtime, room) => {
         const isVip = vipRows.has(row);
         for (let col = 1; col <= room.seatsPerRow; col += 1) {
             docs.push({
-                showtime_id: showtime._id,
-                room_id: room._id,
-                seat_id: new mongoose.Types.ObjectId(),
-                seat_number: `${rowLabel(row)}${col}`,
-                seat_type: isVip ? "vip" : "normal",
-                seat_row: row,
-                seat_col: col,
+                showtimeId: showtime._id,
+                roomId: room._id,
+                seatId: new mongoose.Types.ObjectId(),
+                seatNumber: `${rowLabel(row)}${col}`,
+                seatType: isVip ? "vip" : "normal",
+                seatRow: row,
+                seatCol: col,
                 price: isVip ? showtime.priceVip : showtime.priceNormal,
                 status: "AVAILABLE",
-                locked_by: null,
-                locked_until: null,
-                booking_id: null,
+                lockedBy: null,
+                lockedUntil: null,
+                bookingId: null,
             });
         }
     }
