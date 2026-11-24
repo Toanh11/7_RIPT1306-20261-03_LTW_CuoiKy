@@ -27,7 +27,7 @@ const MainLayout = () => {
       <header className="site-header">
         <div className="site-header__inner">
           <Link className="brand" to="/" onClick={closeMenu} aria-label="RedCine - trang chủ">
-            <span className="brand__mark">R</span>
+            <span className="brand__mark">▶</span>
             <span>RED<span className="brand__accent">CINE</span></span>
           </Link>
           <button
@@ -45,11 +45,11 @@ const MainLayout = () => {
             <NavLink to="/" end onClick={closeMenu}>Trang chủ</NavLink>
             {user && <NavLink to="/my-tickets" onClick={closeMenu}>Vé của tôi</NavLink>}
             {user?.role === "admin" && <NavLink to="/admin" onClick={closeMenu}>Quản trị</NavLink>}
-            {!user && <NavLink to="/login" onClick={closeMenu}>Đăng nhập</NavLink>}
             <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label="Đổi giao diện">
               {theme === "dark" ? "☀" : "☾"}
               <span className="theme-toggle__label">{theme === "dark" ? "Sáng" : "Tối"}</span>
             </button>
+            {!user && <NavLink className="nav-login" to="/login" onClick={closeMenu}>Đăng nhập</NavLink>}
             {user && (
               <div className="nav-user">
                 <span className="nav-user__name">{user.name}</span>

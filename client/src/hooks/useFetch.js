@@ -12,7 +12,7 @@ export const useFetch = (fetcher, deps = []) => {
     fetcherRef.current = fetcher;
   });
 
-  const effectDeps = [...deps, reloadKey];
+ const depsKey = JSON.stringify(deps);
   useEffect(() => {
     const controller = new AbortController();
 
@@ -31,7 +31,7 @@ export const useFetch = (fetcher, deps = []) => {
 
     load();
     return () => controller.abort();
-   }, effectDeps);
+  }, [depsKey, reloadKey]);
 
   const refetch = useCallback(() => setReloadKey((key) => key + 1), []);
 

@@ -102,7 +102,12 @@ const createCatalogController = (Model, type, searchableFields) => {
       if (req.query.date !== undefined) {
         const dateRange = vietnameseDateRange(req.query.date);
         if (!dateRange) return res.status(400).json({ message: "date phải có định dạng YYYY-MM-DD hợp lệ" });
-        filter.releaseDate = dateRange;
+        // bỏ các suất đã qua giờ.
+        const movieIds = await Showtime.distinct("movieId", {
+          status: "scheduled",
+          startTime: { $gte: new Date(Math.max(dateRange.$gte.getTime(), Date.now())), $lte: dateRange.$lte },
+        });
+        filter._id = { $in: movieIds };
       }
     }
 

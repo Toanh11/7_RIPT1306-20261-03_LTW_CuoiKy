@@ -1,57 +1,56 @@
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
-// Key theo user nếu đã đăng nhập, không thì theo IP
-const userOrIpKey = (req) => req.user?._id ? `user:${req.user._id} `: ipKeyGenerator(req.ip);
+const ipKey = (req) => `ip:${ipKeyGenerator(req.ip)}`;
 
-// 1. Rate Limit toàn hệ thống
-const globalLimiter = rateLimit({
+// Theo user nếu đã xác thực, không có thì mới dùng IP làm dự phòng
+const userKey = (req) => (req.user?._id ? `user:${req.user._id}` : ipKey(req));
+
+const createLimiter = ({ windowMs, limit, message, keyGenerator = ipKey }) =>
+    rateLimit({
+        windowMs,
+        limit,
+        keyGenerator,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { success: false, message },
+    });
+
+// Theo IP: chạy trước xác thực
+const globalLimiter = createLimiter({
     windowMs: 15 * 60 * 1000,
     limit: 300,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-        success: false,
-        message: "Bạn gửi quá nhiều request. Vui lòng thử lại sau.",
-    },
+    message: "Bạn gửi quá nhiều request. Vui lòng thử lại sau.",
 });
 
-// 2. Rate Limit Auth
-const authLimiter = rateLimit({
+// Theo IP: chưa có user lúc đăng nhập/đăng ký
+const authLimiter = createLimiter({
     windowMs: 15 * 60 * 1000,
     limit: 10,
-    standardHeaders: true,
-    legacyHeaders: false,
-    skipFailedRequests: false,
-    message: {
-        success: false,
-        message: "Quá nhiều lần thử. Vui lòng thử lại sau.",
-    },
+    message: "Quá nhiều lần thử. Vui lòng thử lại sau.",
 });
 
-// 3. Rate Limit Booking
-const bookingLimiter = rateLimit({
+// Theo USER: mọi thao tác booking
+const bookingLimiter = createLimiter({
     windowMs: 60 * 1000,
-    limit: 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: userOrIpKey,
-    message: {
-        success: false,
-        message: "Bạn thao tác quá nhanh.",
-    },
+    limit: 60,
+    keyGenerator: userKey,
+    message: "Bạn thao tác quá nhanh, vui lòng thử lại sau.",
 });
 
-// 4. Rate Limit giữ ghế
-const seatHoldLimiter = rateLimit({
+// Theo USER: giữ ghế
+const seatHoldLimiter = createLimiter({
     windowMs: 60 * 1000,
     limit: 10,
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: userOrIpKey,
-    message: {
-        success: false,
-        message: "Bạn giữ ghế quá nhiều lần.",
-    },
+    keyGenerator: userKey,
+    message: "Bạn giữ ghế quá nhiều lần, vui lòng thử lại sau.",
 });
 
-export { globalLimiter, authLimiter, bookingLimiter, seatHoldLimiter };
+// Theo user nếu có token, không thì theo IP: sơ đồ ghế
+const seatMapLimiter = createLimiter({
+    windowMs: 60 * 1000,
+    limit: 60,
+    keyGenerator: userKey,
+    message: "Bạn tải sơ đồ ghế quá nhiều lần.",
+});
+
+export { globalLimiter, authLimiter, bookingLimiter, seatHoldLimiter, seatMapLimiter };

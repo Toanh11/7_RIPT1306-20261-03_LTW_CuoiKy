@@ -1,13 +1,13 @@
 import dotenv from "dotenv";
 dotenv.config();
 import express from "express";
+// import "express-async-errors"; // chỉ bỏ comment nếu dùng Express 4
 import cors from "cors";
-
 import routes from "./src/routes/index.route.js";
-// Chỉ giữ lại 1 bộ middleware đúng đường dẫn của dự án
 import logger from "./src/middlewares/logger.js";
 import notFound from "./src/middlewares/notFound.js";
 import errorHandler from "./src/middlewares/errorHandler.js";
+import { globalLimiter } from "./src/middlewares/rateLimiter.js";
 
 const app = express();
 
@@ -27,7 +27,10 @@ app.use(cors({
         callback(error);
     },
 }));
+
+app.use("/api", globalLimiter);
 app.use(express.json({ limit: "10kb" }));
+
 app.use(logger);
 
 app.get("/api/health", (req, res) => {
@@ -35,7 +38,6 @@ app.get("/api/health", (req, res) => {
 });
 
 routes(app);
-
 app.use(notFound);
 app.use(errorHandler);
 

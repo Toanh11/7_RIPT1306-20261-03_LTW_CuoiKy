@@ -1,79 +1,120 @@
-import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { movieService } from "../services/movieService";
-import Button from "../components/Button";
-import EmptyState from "../components/EmptyState";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useFetch } from "../hooks/useFetch";
+import { movieService } from "../services";
+import MovieGrid from "../components/MovieGrid";
+import SearchBar from "../components/SearchBar";
+import FilterBar from "../components/FilterBar";
+import Pagination from "../components/Pagination";
 import Spinner from "../components/Spinner";
+import EmptyState from "../components/EmptyState";
+
+const TABS = [
+  { value: "nowShowing", label: "Đang chiếu" },
+  { value: "comingSoon", label: "Sắp chiếu" },
+];
+const PAGE_SIZE = 8; // 4 cột x 2 hàng
 
 const HomePage = () => {
-  const [movies, setMovies] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [resetKey, setResetKey] = useState(0);
 
-  useEffect(() => {
-    let active = true;
-    movieService.getMovies({ limit: 8 })
-      .then((result) => {
-        if (active) setMovies(result.movies || []);
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message || "Không tải được danh sách phim");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
-  }, []);
+  const status = searchParams.get("status") === "comingSoon" ? "comingSoon" : "nowShowing";
+  const search = searchParams.get("search") ?? "";
+  const genre = searchParams.get("genre") ?? "";
+  const date = searchParams.get("date") ?? "";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+
+  const updateParams = (changes, { keepPage = false } = {}) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(changes).forEach(([key, value]) => {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    });
+    if (!keepPage) next.delete("page");
+    setSearchParams(next);
+  };
+
+  const clearFilters = () => {
+    setSearchParams({ status });
+    setResetKey((key) => key + 1);
+  };
+
+  const { data, loading, error, refetch } = useFetch(
+    (config) => movieService.getMovies({ status, search, genre, date, page, limit: PAGE_SIZE }, config),
+    [status, search, genre, date, page]
+  );
+
+  const movies = data?.movies ?? [];
+  const hasFilter = Boolean(search || genre || date);
+
+  let content;
+  if (loading) {
+    content = <Spinner />;
+  } else if (error) {
+    content = (
+      <div role="alert" className="py-12 text-center">
+        <p className="text-red-600 dark:text-red-400">{error.message}</p>
+        <button type="button" onClick={refetch} className="mt-3 rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600">
+          Thử lại
+        </button>
+      </div>
+    );
+  } else if (movies.length === 0) {
+    content = hasFilter ? (
+      <EmptyState title="Không tìm thấy phim phù hợp" message="Hãy thử từ khóa hoặc bộ lọc khác.">
+        <button type="button" onClick={clearFilters} className="rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600">
+          Xóa bộ lọc
+        </button>
+      </EmptyState>
+    ) : (
+      <EmptyState title="Chưa có phim nào" message="Phim sẽ xuất hiện ở đây khi rạp cập nhật lịch chiếu." />
+    );
+  } else {
+    content = (
+      <>
+        <MovieGrid movies={movies} />
+        <Pagination page={page} totalPages={data?.totalPages ?? 1} onPageChange={(p) => updateParams({ page: String(p) }, { keepPage: true })} />
+      </>
+    );
+  }
 
   return (
     <>
       <section className="hero-banner">
-        <div className="hero-banner__content page-container">
-          <span className="eyebrow">TRẢI NGHIỆM ĐIỆN ẢNH</span>
-          <h1>Mỗi bộ phim,<br /><span>một thế giới mới.</span></h1>
-          <p>Chọn bộ phim yêu thích và cùng REDCINE bắt đầu câu chuyện của bạn.</p>
-          <a className="button button--primary" href="#movies">Khám phá phim <span aria-hidden="true">→</span></a>
-        </div>
         <div className="hero-banner__orb hero-banner__orb--one" />
         <div className="hero-banner__orb hero-banner__orb--two" />
-      </section>
-      <section className="page-container section-block" id="movies">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">LỰA CHỌN CỦA BẠN</span>
-            <h2>Phim đang chiếu</h2>
-          </div>
-          <span className="section-heading__note">Những câu chuyện đang chờ bạn</span>
+        <div className="page-container hero-banner__content">
+          <span className="eyebrow">TRẢI NGHIỆM ĐIỆN ẢNH</span>
+          <h1>Xem phim đỉnh,<br /><span>đặt vé trong 30 giây</span></h1>
+          <p>Chọn phim, chọn suất, chọn ghế yêu thích — mọi thứ gọn gàng trên một màn hình.</p>
+          <a className="button button--primary" href="#movie-list">Đặt vé ngay →</a>
         </div>
-        {loading && <Spinner label="Đang tải phim..." />}
-        {error && <div className="inline-error" role="alert">{error}</div>}
-        {!loading && !error && !movies.length && <EmptyState title="Chưa có phim" description="Danh sách phim sẽ sớm được cập nhật." />}
-        {!loading && movies.length > 0 && (
-          <div className="movie-grid">
-            {movies.map((movie) => (
-              <article className="movie-card" key={movie._id}>
-                <div className="movie-card__poster">
-                  {movie.posterUrl
-                    ? <img src={movie.posterUrl} alt={`Poster phim ${movie.title}`} loading="lazy" />
-                    : <div className="poster-placeholder"><span>RED<br />CINE</span><span className="poster-placeholder__play">▶</span></div>}
-                  <span className="movie-card__status">{movie.status === "nowShowing" ? "Đang chiếu" : movie.status === "ended" ? "Đã kết thúc" : "Sắp chiếu"}</span>
-                </div>
-                <div className="movie-card__content">
-                  <h3>{movie.title}</h3>
-                  <p>{Array.isArray(movie.genre) ? movie.genre.join(" · ") : "Phim mới tại REDCINE"}</p>
-                  <div className="movie-card__meta">
-                    <span>{movie.duration ? `${movie.duration} phút` : "Phim điện ảnh"}</span>
-                    <Button variant="outline" disabled title="Chức năng chi tiết thuộc luồng TV3">Chi tiết</Button>
-                  </div>
-                </div>
-              </article>
+      </section>
+
+      <section id="movie-list" className="page-container section-block">
+        <div className="movie-tools">
+          <div role="tablist" aria-label="Loại phim" className="movie-tabs">
+            {TABS.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={status === tab.value}
+                onClick={() => updateParams({ status: tab.value })}
+                className={status === tab.value ? "is-active" : ""}
+              >
+                {tab.label}
+              </button>
             ))}
           </div>
-        )}
-      </section>
-      <section className="cta-panel page-container">
-        <div><span className="eyebrow">TÀI KHOẢN CỦA BẠN</span><h2>Sẵn sàng cho suất chiếu tiếp theo?</h2></div>
-        <Link className="button button--outline" to="/my-tickets">Xem vé của tôi <span aria-hidden="true">→</span></Link>
+          <div className="movie-filters">
+            <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
+            <FilterBar genre={genre} date={date} onChange={(changes) => updateParams(changes)} onClear={clearFilters} />
+          </div>
+        </div>
+
+        {content}
       </section>
     </>
   );

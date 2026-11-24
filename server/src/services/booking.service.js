@@ -1,323 +1,453 @@
 import mongoose from "mongoose";
-import * as bookingRepository from "../repositories/booking.repository.js";
-import BookingServiceError from "./booking.errors.js";
+import Showtime from "../models/showtime.model.js";
+import BookingRepository from "../repositories/booking.repository.js";
+import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
+import ComboRepository from "../repositories/combo.repository.js";
+import VoucherRepository from "../repositories/voucher.repository.js";
+import TicketRepository from "../repositories/ticket.repository.js";
+import AppError from "../utils/AppError.js";
+import { calculateDiscount, calculateTotals } from "../utils/pricing.js";
+import {
+    MAX_PENDING_BOOKINGS,
+    MAX_SEATS_PER_BOOKING,
+    SEAT_HOLD_DURATION_MS,
+} from "../config/booking.js";
 
-const requestBody = (body) => body && typeof body === "object" && !Array.isArray(body) ? body : {};
+/* ---------------- Helpers ---------------- */
 
-const hashRowLabel = (label) => {
-  const match = /^([A-Z]+)(\d{1,2})$/.exec(label);
-  if (!match) return null;
-  let row = 0;
-  for (const character of match[1]) {
-    row = row * 26 + character.charCodeAt(0) - 64;
-  }
-  return { row, column: Number(match[2]) };
-};
-
-const pagination = (query) => {
-  const page = Number(query.page ?? 1);
-  const limit = Number(query.limit ?? 10);
-  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1) {
-    throw new BookingServiceError(400, "page và limit phải là số nguyên dương");
-  }
-  return { page, limit: Math.min(limit, 100) };
-};
-
-const calculateDiscount = (voucher, amount) => {
-  const discount = voucher.discountType === "percent"
-    ? amount * voucher.discountValue / 100
-    : voucher.discountValue;
-  const capped = voucher.maxDiscountAmount == null
-    ? discount
-    : Math.min(discount, voucher.maxDiscountAmount);
-  return Math.min(amount, Math.round(capped));
-};
-
-const isObjectId = (value) => mongoose.isValidObjectId(value);
-
-const getMyTickets = async (userId, query) => {
-  const { page, limit } = pagination(query);
-  const { tickets, total } = await bookingRepository.listTicketsForUser(userId, page, limit);
-  return {
-    tickets,
-    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
-  };
-};
-
-const createBooking = async (userId, body) => {
-  const input = requestBody(body);
-  const showtimeId = input.showtimeId;
-  if (input.combos !== undefined && !Array.isArray(input.combos)) {
-    throw new BookingServiceError(400, "Danh sách combo không hợp lệ");
-  }
-  if (input.voucherCode !== undefined && typeof input.voucherCode !== "string") {
-    throw new BookingServiceError(400, "Mã voucher không hợp lệ");
-  }
-  const seatLabels = Array.isArray(input.seats)
-    ? [...new Set(input.seats.filter((seat) => typeof seat === "string").map((seat) => seat.trim().toUpperCase()))]
-    : [];
-  if (!isObjectId(showtimeId) || !seatLabels.length || seatLabels.length !== input.seats.length) {
-    throw new BookingServiceError(400, "Cần cung cấp suất chiếu và danh sách ghế hợp lệ");
-  }
-
-  const showtime = await bookingRepository.findSellableShowtime(showtimeId);
-  if (!showtime || !showtime.roomId?.isActive) {
-    throw new BookingServiceError(404, "Suất chiếu không tồn tại hoặc không còn mở bán");
-  }
-
-  const vipRows = new Set(showtime.roomId.vipRows);
-  const ticketData = [];
-  for (const seatLabel of seatLabels) {
-    const position = hashRowLabel(seatLabel);
-    if (
-      !position
-      || position.row > showtime.roomId.rows
-      || position.column < 1
-      || position.column > showtime.roomId.seatsPerRow
-    ) {
-      throw new BookingServiceError(400, `Ghế ${seatLabel} không thuộc sơ đồ phòng`);
+const getPendingBookingOrThrow = async ({ bookingId, userId, session }) => {
+    if (!mongoose.isValidObjectId(bookingId)) {
+        throw new AppError("Booking không hợp lệ", 400);
     }
-    const seatType = vipRows.has(position.row) ? "vip" : "normal";
-    ticketData.push({
-      seatLabel,
-      seatType,
-      price: seatType === "vip" ? showtime.priceVip : showtime.priceNormal,
-    });
-  }
-  const seatTotal = ticketData.reduce((total, ticket) => total + ticket.price, 0);
+    const booking = await BookingRepository.findPendingBooking({ bookingId, userId, session });
+    if (!booking) throw new AppError("Booking không hợp lệ", 404);
+    return booking;
+};
 
-  const requestedCombos = Array.isArray(input.combos) ? input.combos : [];
-  const quantities = new Map();
-  for (const item of requestedCombos) {
-    if (
-      !item
-      || !isObjectId(item.comboId)
-      || !Number.isSafeInteger(item.quantity)
-      || item.quantity < 1
-    ) {
-      throw new BookingServiceError(400, "Danh sách combo không hợp lệ");
-    }
-    quantities.set(item.comboId, (quantities.get(item.comboId) || 0) + item.quantity);
-  }
-  const comboIds = [...quantities.keys()];
-  const activeCombos = comboIds.length
-    ? await bookingRepository.findActiveCombos(comboIds)
-    : [];
-  if (activeCombos.length !== comboIds.length) {
-    throw new BookingServiceError(400, "Có combo không tồn tại hoặc đã ngừng bán");
-  }
-  const combos = activeCombos.map((combo) => ({
-    comboId: combo._id,
-    name: combo.name,
-    price: combo.price,
-    quantity: quantities.get(combo.id),
-  }));
-  const comboTotal = combos.reduce((total, combo) => total + combo.price * combo.quantity, 0);
-  const subtotal = seatTotal + comboTotal;
+// Ghế phải còn được giữ thì mới cho chỉnh combo / voucher
+const assertSeatsStillHeld = async ({ bookingId, userId, session }) => {
+    const held = await ShowtimeSeatRepository.countHeldSeatsByBooking({ bookingId, userId, session });
+    if (held === 0) throw new AppError("Ghế đã hết hạn giữ, vui lòng chọn lại", 409);
+};
 
-  let voucher = null;
-  let discountAmount = 0;
-  const voucherCode = typeof input.voucherCode === "string"
-    ? input.voucherCode.trim().toUpperCase()
-    : "";
-  if (voucherCode) {
-    voucher = await bookingRepository.findActiveVoucher(voucherCode);
+// Kiểm tra voucher dùng được không, ném lỗi nếu không
+const assertVoucherUsable = async ({ voucher, userId, subtotal, session }) => {
     const now = new Date();
-    if (
-      !voucher
-      || voucher.startDate > now
-      || voucher.endDate <= now
-      || voucher.usedCount >= voucher.usageLimit
-      || subtotal < voucher.minOrderAmount
-    ) {
-      throw new BookingServiceError(400, "Voucher không hợp lệ cho đơn hàng này");
+
+    if (!voucher || !voucher.isActive || voucher.startDate > now || voucher.endDate < now) {
+        throw new AppError("Voucher không hợp lệ hoặc đã hết hạn", 400);
     }
-    if (await bookingRepository.hasUsedVoucher(voucher._id, userId)) {
-      throw new BookingServiceError(409, "Bạn đã sử dụng voucher này");
+    if (voucher.usedCount >= voucher.usageLimit) {
+        throw new AppError("Voucher đã hết lượt sử dụng", 409);
     }
-    discountAmount = calculateDiscount(voucher, subtotal);
-  }
-  const totalPrice = subtotal - discountAmount;
+    if (subtotal < voucher.minOrderAmount) {
+        throw new AppError(`Đơn hàng tối thiểu ${voucher.minOrderAmount} để dùng voucher này`, 400);
+    }
+    const used = await VoucherRepository.hasUserUsed({ voucherId: voucher._id, userId, session });
+    if (used) throw new AppError("Bạn đã sử dụng voucher này rồi", 409);
+};
 
-  try {
-    return await bookingRepository.withTransaction(async (session) => {
-      const currentShowtime = await bookingRepository.findCurrentShowtime(showtimeId, session);
-      if (!currentShowtime) throw new BookingServiceError(409, "Suất chiếu vừa đóng hoặc đã bắt đầu");
-      if (
-        currentShowtime.priceNormal !== showtime.priceNormal
-        || currentShowtime.priceVip !== showtime.priceVip
-      ) {
-        throw new BookingServiceError(409, "Giá vé vừa thay đổi, vui lòng tải lại sơ đồ ghế");
-      }
-      const currentRoom = await bookingRepository.findRoomById(showtime.roomId._id, session);
-      if (
-        !currentRoom
-        || !currentRoom.isActive
-        || currentRoom.rows !== showtime.roomId.rows
-        || currentRoom.seatsPerRow !== showtime.roomId.seatsPerRow
-        || currentRoom.vipRows.join(",") !== showtime.roomId.vipRows.join(",")
-      ) {
-        throw new BookingServiceError(409, "Sơ đồ phòng vừa thay đổi, vui lòng tải lại sơ đồ ghế");
-      }
+// Tạo danh sách combo (snapshot) từ DB, không tin giá client gửi
+const buildComboLines = async (items, session) => {
+    if (!Array.isArray(items)) throw new AppError("Danh sách combo không hợp lệ", 400);
+    if (items.some((i) => !i || typeof i !== "object")) {
+        throw new AppError("Combo không hợp lệ", 400);
+    }
 
-      if (comboIds.length) {
-        const latestCombos = await bookingRepository.findActiveCombos(comboIds, session);
-        const combosChanged = latestCombos.length !== combos.length
-          || combos.some((snapshot) => {
-            const latest = latestCombos.find(({ id }) => id === snapshot.comboId.toString());
-            return !latest || latest.name !== snapshot.name || latest.price !== snapshot.price;
-          });
-        if (combosChanged) throw new BookingServiceError(409, "Giá combo vừa thay đổi, vui lòng thử lại");
-      }
-
-      if (voucher) {
-        const latestVoucher = await bookingRepository.findCurrentVoucher(voucher._id, voucher.usageLimit, session);
-        if (
-          !latestVoucher
-          || latestVoucher.code !== voucher.code
-          || latestVoucher.discountType !== voucher.discountType
-          || latestVoucher.discountValue !== voucher.discountValue
-          || latestVoucher.minOrderAmount !== voucher.minOrderAmount
-          || latestVoucher.maxDiscountAmount !== voucher.maxDiscountAmount
-          || latestVoucher.usageLimit !== voucher.usageLimit
-          || latestVoucher.usedCount >= latestVoucher.usageLimit
-          || subtotal < latestVoucher.minOrderAmount
-        ) {
-          throw new BookingServiceError(409, "Voucher vừa thay đổi hoặc hết hiệu lực, vui lòng thử lại");
+    const ids = items.map((i) => String(i.comboId));
+    if (!ids.every((id) => mongoose.isValidObjectId(id))) {
+        throw new AppError("Combo không hợp lệ", 400);
+    }
+    if (new Set(ids).size !== ids.length) {
+        throw new AppError("Combo bị trùng trong danh sách", 400);
+    }
+    for (const i of items) {
+        if (!Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 20) {
+            throw new AppError("Số lượng combo không hợp lệ", 400);
         }
-      }
+    }
+    if (items.length === 0) return [];
 
-      const booking = await bookingRepository.createBooking({
-        userId,
-        showtimeId,
-        voucherId: voucher?._id || null,
-        voucherCode: voucher?.code || null,
-        seatCount: ticketData.length,
-        combos,
-        comboTotal,
-        subtotal,
-        discountAmount,
-        totalPrice,
-      }, session);
+    const combos = await ComboRepository.findActiveByIds(ids, session);
+    if (combos.length !== ids.length) {
+        throw new AppError("Một số combo không tồn tại hoặc đã ngừng bán", 404);
+    }
 
-      for (const ticket of ticketData) {
-        const existingSeat = await bookingRepository.findShowtimeSeat(
-          showtimeId,
-          ticket.seatLabel,
-          session,
-        );
-        if (!existingSeat) {
-          await bookingRepository.createShowtimeSeat({
-            showtimeId,
-            seatLabel: ticket.seatLabel,
-            status: "confirmed",
-            userId,
-            bookingId: booking._id,
-          }, session);
-          continue;
-        }
-
-        const expiredHold = existingSeat.status === "held"
-          && (!existingSeat.holdExpiresAt || existingSeat.holdExpiresAt <= new Date());
-        if (existingSeat.status !== "cancelled" && !expiredHold) {
-          throw new BookingServiceError(409, `Ghế ${ticket.seatLabel} vừa được người khác đặt`);
-        }
-        const releaseFilter = existingSeat.status === "cancelled"
-          ? { _id: existingSeat._id, status: "cancelled" }
-          : {
-            _id: existingSeat._id,
-            status: "held",
-            $or: [{ holdExpiresAt: null }, { holdExpiresAt: { $lte: new Date() } }],
-          };
-        const updatedSeat = await bookingRepository.updateShowtimeSeat(
-          releaseFilter,
-          {
-            $set: {
-              status: "confirmed",
-              userId,
-              bookingId: booking._id,
-              holdExpiresAt: null,
-            },
-          },
-          session,
-        );
-        if (!updatedSeat) throw new BookingServiceError(409, `Ghế ${ticket.seatLabel} vừa được người khác đặt`);
-      }
-
-      const tickets = await bookingRepository.createTickets(ticketData.map((ticket) => ({
-        bookingId: booking._id,
-        userId,
-        showtimeId,
-        ...ticket,
-      })), session);
-
-      if (voucher) {
-        const updatedVoucher = await bookingRepository.incrementVoucherUsage(
-          voucher._id,
-          voucher.usageLimit,
-          session,
-        );
-        if (!updatedVoucher) throw new BookingServiceError(409, "Voucher vừa hết lượt sử dụng");
-        await bookingRepository.createVoucherUsage({
-          voucherId: voucher._id,
-          userId,
-          bookingId: booking._id,
-        }, session);
-      }
-      return { booking, tickets };
+    const byId = new Map(combos.map((c) => [c._id.toString(), c]));
+    return items.map((i) => {
+        const c = byId.get(String(i.comboId));
+        return { combo_id: c._id, name: c.name, price: c.price, quantity: i.quantity };
     });
-  } catch (error) {
-    if (error instanceof BookingServiceError) throw error;
-    if (error.code === 11000) {
-      throw new BookingServiceError(409, "Ghế hoặc voucher vừa được sử dụng trong đơn khác");
-    }
-    throw error;
-  }
 };
 
-const cancelMyTicket = async (userId, ticketOrBookingId) => {
-  if (!isObjectId(ticketOrBookingId)) {
-    throw new BookingServiceError(400, "Mã vé hoặc đơn đặt không hợp lệ");
-  }
+/* ---------------- 1. Giữ ghế ---------------- */
 
-  const cutoffHours = Number(process.env.BOOKING_CANCELLATION_CUTOFF_HOURS || 2);
-  if (!Number.isFinite(cutoffHours) || cutoffHours < 0) {
-    throw new Error("BOOKING_CANCELLATION_CUTOFF_HOURS phải là số không âm");
-  }
-
-  return bookingRepository.withTransaction(async (session) => {
-    let booking = await bookingRepository.findConfirmedBooking(
-      ticketOrBookingId,
-      userId,
-      session,
-    );
-    if (!booking) {
-      const ticket = await bookingRepository.findTicketForUser(ticketOrBookingId, userId, session);
-      if (ticket) {
-        booking = await bookingRepository.findConfirmedBooking(ticket.bookingId, userId, session);
-      }
-    }
-    if (!booking) throw new BookingServiceError(404, "Không tìm thấy đơn đặt vé đang xác nhận");
-
-    const showtime = await bookingRepository.findShowtimeStartTime(booking.showtimeId, session);
-    if (!showtime) throw new BookingServiceError(404, "Không tìm thấy suất chiếu");
-    const cutoff = cutoffHours * 60 * 60 * 1000;
-    if (Date.now() >= showtime.startTime.getTime() - cutoff) {
-      throw new BookingServiceError(400, `Không thể hủy vé trong vòng ${cutoffHours} giờ trước giờ chiếu`);
+const holdSeats = async ({ userId, showtimeId, seatIds }) => {
+    if (
+        !mongoose.isValidObjectId(showtimeId) ||
+        !Array.isArray(seatIds) ||
+        !seatIds.every((id) => mongoose.isValidObjectId(id))
+    ) {
+        throw new AppError("Dữ liệu không hợp lệ", 400);
     }
 
-    const cancelledBooking = await bookingRepository.cancelBooking(booking._id, userId, session);
-    if (!cancelledBooking) throw new BookingServiceError(409, "Đơn đặt vé đã được cập nhật");
-    await bookingRepository.cancelTickets(booking._id, session);
-    await bookingRepository.cancelSeats(booking._id, session);
-    if (booking.voucherId) {
-      const usage = await bookingRepository.deleteVoucherUsage(booking._id, session);
-      if (usage.deletedCount) {
-        await bookingRepository.decrementVoucherUsage(booking.voucherId, session);
-      }
+    const uniqueSeatIds = [...new Set(seatIds.map((id) => id.toString()))];
+    if (uniqueSeatIds.length === 0 || uniqueSeatIds.length !== seatIds.length) {
+        throw new AppError("Danh sách ghế không hợp lệ", 400);
     }
-    return cancelledBooking;
-  });
+    if (uniqueSeatIds.length > MAX_SEATS_PER_BOOKING) {
+        throw new AppError(`Chỉ được chọn tối đa ${MAX_SEATS_PER_BOOKING} ghế`, 400);
+    }
+
+    const session = await mongoose.startSession();
+    let booking;
+
+    try {
+        await session.withTransaction(async () => {
+            // Bước 1: Suất chiếu phải còn mở bán
+            const showtime = await Showtime.findOne({
+                _id: showtimeId,
+                status: "scheduled",
+                startTime: { $gt: new Date() },
+            }).session(session);
+            if (!showtime) {
+                throw new AppError("Suất chiếu không tồn tại hoặc đã đóng bán", 404);
+            }
+
+            // Bước 2: Giới hạn số đơn đang giữ chỗ của mỗi user
+            const pending = await BookingRepository.countActivePending({
+                userId,
+                since: new Date(Date.now() - SEAT_HOLD_DURATION_MS),
+                session,
+            });
+            if (pending >= MAX_PENDING_BOOKINGS) {
+                throw new AppError(
+                    "Bạn đang có đơn chưa hoàn tất, hãy hoàn tất hoặc hủy trước khi đặt thêm",
+                    409
+                );
+            }
+
+            // Bước 3: Lấy thông tin ghế
+            const seats = await ShowtimeSeatRepository.findSeatsForHold({
+                showtimeId,
+                seatIds: uniqueSeatIds,
+                session,
+            });
+            if (seats.length !== uniqueSeatIds.length) {
+                throw new AppError("Một số ghế không tồn tại", 404);
+            }
+
+            // Bước 4: Tính tiền vé từ database
+            const ticketAmount = seats.reduce((total, seat) => total + seat.price, 0);
+
+            // Bước 5: Tạo booking PENDING
+            const newBooking = await BookingRepository.createBooking(
+                {
+                    user_id: userId,
+                    showtime_id: showtimeId,
+                    ticket_amount: ticketAmount,
+                    combos: [],
+                    combo_amount: 0,
+                    voucher_id: null,
+                    voucher_code: null,
+                    discount_amount: 0,
+                    total_amount: ticketAmount,
+                    status: "PENDING",
+                },
+                session
+            );
+
+            // Bước 6: Atomic update giữ ghế
+            const result = await ShowtimeSeatRepository.lockSeats({
+                showtimeId,
+                seatIds: uniqueSeatIds,
+                userId,
+                bookingId: newBooking._id,
+                session,
+            });
+            if (result.modifiedCount !== uniqueSeatIds.length) {
+                throw new AppError("Một hoặc nhiều ghế đã được người khác giữ", 409);
+            }
+
+            booking = newBooking;
+        });
+
+        return {
+            booking,
+            hold_expires_at: new Date(booking.createdAt.getTime() + SEAT_HOLD_DURATION_MS),
+            message: "Giữ ghế thành công",
+        };
+    } finally {
+        await session.endSession();
+    }
 };
 
-export { getMyTickets, createBooking, cancelMyTicket };
+/* ---------------- 2. Chọn combo ---------------- */
+// items: [{ comboId, quantity }]  (gửi mảng rỗng để xóa hết combo)
+
+const setCombos = async ({ bookingId, userId, items }) => {
+    const session = await mongoose.startSession();
+    let updated;
+    let voucherRemoved = false;
+
+    try {
+        await session.withTransaction(async () => {
+            voucherRemoved = false;
+
+            const booking = await getPendingBookingOrThrow({ bookingId, userId, session });
+            await assertSeatsStillHeld({ bookingId, userId, session });
+
+            const lines = await buildComboLines(items, session);
+            const comboAmount = lines.reduce((sum, c) => sum + c.price * c.quantity, 0);
+            const subtotal = booking.ticket_amount + comboAmount;
+
+            // Nếu đã có voucher thì tính lại, không còn hợp lệ thì gỡ
+            let voucherFields = {
+                voucher_id: booking.voucher_id,
+                voucher_code: booking.voucher_code,
+            };
+            let discountAmount = 0;
+
+            if (booking.voucher_id) {
+                try {
+                    const voucher = await VoucherRepository.findById(booking.voucher_id, session);
+                    await assertVoucherUsable({ voucher, userId, subtotal, session });
+                    discountAmount = calculateDiscount(voucher, subtotal);
+                } catch (err) {
+                    if (!(err instanceof AppError)) throw err;
+                    voucherFields = { voucher_id: null, voucher_code: null };
+                    voucherRemoved = true;
+                }
+            }
+
+            updated = await BookingRepository.updatePricing({
+                bookingId,
+                userId,
+                fields: {
+                    combos: lines,
+                    ...voucherFields,
+                    ...calculateTotals({
+                        ticketAmount: booking.ticket_amount,
+                        comboAmount,
+                        discountAmount,
+                    }),
+                },
+                session,
+            });
+
+            if (!updated) throw new AppError("Không thể cập nhật combo", 409);
+        });
+
+        return {
+            success: true,
+            message: voucherRemoved
+                ? "Cập nhật combo thành công, voucher không còn đủ điều kiện nên đã được gỡ"
+                : "Cập nhật combo thành công",
+            data: updated,
+        };
+    } finally {
+        await session.endSession();
+    }
+};
+
+/* ---------------- 3. Áp / gỡ voucher ---------------- */
+
+const applyVoucher = async ({ bookingId, userId, code }) => {
+    if (!code || typeof code !== "string") {
+        throw new AppError("Vui lòng nhập mã voucher", 400);
+    }
+
+    const session = await mongoose.startSession();
+    let updated;
+
+    try {
+        await session.withTransaction(async () => {
+            const booking = await getPendingBookingOrThrow({ bookingId, userId, session });
+            await assertSeatsStillHeld({ bookingId, userId, session });
+
+            const subtotal = booking.ticket_amount + booking.combo_amount;
+            const voucher = await VoucherRepository.findByCode(code, session);
+
+            await assertVoucherUsable({ voucher, userId, subtotal, session });
+
+            const discountAmount = calculateDiscount(voucher, subtotal);
+
+            updated = await BookingRepository.updatePricing({
+                bookingId,
+                userId,
+                fields: {
+                    voucher_id: voucher._id,
+                    voucher_code: voucher.code,
+                    ...calculateTotals({
+                        ticketAmount: booking.ticket_amount,
+                        comboAmount: booking.combo_amount,
+                        discountAmount,
+                    }),
+                },
+                session,
+            });
+
+            if (!updated) throw new AppError("Không thể áp voucher", 409);
+        });
+
+        return { success: true, message: "Áp voucher thành công", data: updated };
+    } finally {
+        await session.endSession();
+    }
+};
+
+const removeVoucher = async ({ bookingId, userId }) => {
+    const session = await mongoose.startSession();
+    let updated;
+
+    try {
+        await session.withTransaction(async () => {
+            const booking = await getPendingBookingOrThrow({ bookingId, userId, session });
+
+            updated = await BookingRepository.updatePricing({
+                bookingId,
+                userId,
+                fields: {
+                    voucher_id: null,
+                    voucher_code: null,
+                    ...calculateTotals({
+                        ticketAmount: booking.ticket_amount,
+                        comboAmount: booking.combo_amount,
+                        discountAmount: 0,
+                    }),
+                },
+                session,
+            });
+
+            if (!updated) throw new AppError("Không thể gỡ voucher", 409);
+        });
+
+        return { success: true, message: "Đã gỡ voucher", data: updated };
+    } finally {
+        await session.endSession();
+    }
+};
+
+/* ---------------- 4. Xác nhận ---------------- */
+
+const confirmBooking = async ({ bookingId, userId }) => {
+    const session = await mongoose.startSession();
+
+    try {
+        await session.withTransaction(async () => {
+            const booking = await getPendingBookingOrThrow({ bookingId, userId, session });
+
+            const expectedCount = await ShowtimeSeatRepository.countSeatsByBooking(bookingId, session);
+            if (expectedCount === 0) throw new AppError("Booking không có ghế", 400);
+
+            const seatResult = await ShowtimeSeatRepository.confirmSeats({ bookingId, userId, session });
+            if (seatResult.modifiedCount !== expectedCount) {
+                throw new AppError("Ghế đã hết hạn hoặc không còn hợp lệ", 409);
+            }
+
+            // Chốt voucher: kiểm tra lại, tăng lượt dùng và ghi lịch sử
+            let discountAmount = 0;
+
+            if (booking.voucher_id) {
+                const subtotal = booking.ticket_amount + booking.combo_amount;
+                const voucher = await VoucherRepository.findById(booking.voucher_id, session);
+
+                await assertVoucherUsable({ voucher, userId, subtotal, session });
+
+                const consumed = await VoucherRepository.incrementUsage(voucher._id, session);
+                if (!consumed) throw new AppError("Voucher đã hết lượt sử dụng", 409);
+
+                try {
+                    await VoucherRepository.createUsage({
+                        voucherId: voucher._id,
+                        userId,
+                        bookingId,
+                        session,
+                    });
+                } catch (err) {
+                    // unique index (voucherId, userId)
+                    if (err?.code === 11000) {
+                        throw new AppError("Bạn đã sử dụng voucher này rồi", 409);
+                    }
+                    throw err;
+                }
+
+                discountAmount = calculateDiscount(voucher, subtotal);
+            }
+
+            const updated = await BookingRepository.confirmBooking(
+                bookingId,
+                calculateTotals({
+                    ticketAmount: booking.ticket_amount,
+                    comboAmount: booking.combo_amount,
+                    discountAmount,
+                }),
+                session
+            );
+            if (updated.modifiedCount !== 1) {
+                throw new AppError("Không thể xác nhận booking", 409);
+            }
+
+            // Tạo vé cho từng ghế
+            const seats = await ShowtimeSeatRepository.findBookedSeatsByBooking({
+                bookingId,
+                userId,
+                session,
+            });
+            if (seats.length !== expectedCount) {
+                throw new AppError("Ghế không còn hợp lệ", 409);
+            }
+
+            await TicketRepository.createMany(
+                seats.map((seat) => ({
+                    bookingId,
+                    userId,
+                    showtimeId: booking.showtime_id,
+                    seatLabel: seat.seat_number,
+                    seatType: seat.seat_type,
+                    price: seat.price,
+                })),
+                session
+            );
+        });
+
+        return { success: true, message: "Xác nhận booking thành công" };
+    } finally {
+        await session.endSession();
+    }
+};
+
+/* ---------------- 5. Hủy ---------------- */
+// Voucher chưa bị tiêu thụ ở bước này nên không cần hoàn lượt dùng
+
+const cancelBooking = async ({ bookingId, userId }) => {
+    const session = await mongoose.startSession();
+
+    try {
+        await session.withTransaction(async () => {
+            await getPendingBookingOrThrow({ bookingId, userId, session });
+
+            await ShowtimeSeatRepository.releaseSeats(bookingId, session);
+
+            const result = await BookingRepository.cancelBooking(bookingId, session);
+            if (result.modifiedCount !== 1) {
+                throw new AppError("Không thể hủy booking", 409);
+            }
+        });
+
+        return { success: true, message: "Hủy booking thành công" };
+    } finally {
+        await session.endSession();
+    }
+};
+
+const BookingService = {
+    holdSeats,
+    setCombos,
+    applyVoucher,
+    removeVoucher,
+    confirmBooking,
+    cancelBooking,
+};
+
+export default BookingService;

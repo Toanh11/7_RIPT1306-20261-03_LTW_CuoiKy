@@ -8,7 +8,7 @@ export const ThemeProvider = ({ children }) => {
     const savedTheme = localStorage.getItem(THEME_KEY);
     return savedTheme === "light" || savedTheme === "dark"
       ? savedTheme
-      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      : "dark";
   });
 
   useEffect(() => {

@@ -1,30 +1,112 @@
-import * as bookingService from "../services/booking.service.js";
-import BookingServiceError from "../services/booking.errors.js";
+import BookingService from "../services/booking.service.js";
+import ShowtimeSeatService from "../services/showtimeSeat.service.js";
 
-const handle = (action) => async (req, res, next) => {
-  try {
-    return await action(req, res);
-  } catch (error) {
-    if (error instanceof BookingServiceError) {
-      return res.status(error.status).json({ message: error.message });
+const holdSeats = async (req, res, next) => {
+    try {
+        const { showtimeId, seatIds } = req.body;
+        const result = await BookingService.holdSeats({
+            userId: req.user._id,
+            showtimeId,
+            seatIds,
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: result.message,
+            data: result.booking,
+        });
+    } 
+    catch (error) {
+        next(error);
     }
-    return next(error);
-  }
 };
 
-const getMyTickets = handle(async (req, res) => {
-  const result = await bookingService.getMyTickets(req.user.id, req.query);
-  return res.status(200).json(result);
-});
+const getBookingSeats = async (req, res, next) => {
+    try {
+        const data = await ShowtimeSeatService.getBookingSeats({
+            bookingId: req.params.bookingId,
+            userId: req.user._id,
+        });
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
 
-const createBooking = handle(async (req, res) => {
-  const { booking, tickets } = await bookingService.createBooking(req.user.id, req.body);
-  return res.status(201).json({ message: "Đặt vé thành công", booking, tickets });
-});
+const confirmBooking = async (req, res, next) => {
+    try {
+        const result = await BookingService.confirmBooking({
+            bookingId: req.params.bookingId,
+            userId: req.user._id,
+        });
 
-const cancelMyTicket = handle(async (req, res) => {
-  const booking = await bookingService.cancelMyTicket(req.user.id, req.params.id);
-  return res.status(200).json({ message: "Hủy vé thành công", booking });
-});
+        return res.status(200).json(result);
+    } 
+    catch (error) {
+        next(error);
+    }
+};
 
-export { getMyTickets, createBooking, cancelMyTicket };
+const cancelBooking = async (req, res, next) => {
+    try {
+        const result = await BookingService.cancelBooking({
+            bookingId: req.params.bookingId,
+            userId: req.user._id,
+        });
+
+        return res.status(200).json(result);
+    } 
+    catch (error) {
+        next(error);
+    }
+};
+
+const setCombos = async (req, res, next) => {
+    try {
+        const result = await BookingService.setCombos({
+            bookingId: req.params.bookingId,
+            userId: req.user._id,
+            items: req.body.combos, // [{ comboId, quantity }]
+        });
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+const applyVoucher = async (req, res, next) => {
+    try {
+        const result = await BookingService.applyVoucher({
+            bookingId: req.params.bookingId,
+            userId: req.user._id,
+            code: req.body.code,
+        });
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+const removeVoucher = async (req, res, next) => {
+    try {
+        const result = await BookingService.removeVoucher({
+            bookingId: req.params.bookingId,
+            userId: req.user._id,
+        });
+        return res.status(200).json(result);
+    } catch (error) {
+        next(error);
+    }
+};
+
+const BookingController = {
+    holdSeats,
+    getBookingSeats,
+    setCombos,
+    applyVoucher,
+    removeVoucher,
+    confirmBooking,
+    cancelBooking,
+};
+
+export default BookingController;

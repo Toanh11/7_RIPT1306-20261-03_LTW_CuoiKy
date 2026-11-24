@@ -67,6 +67,7 @@ const MyTicketsPage = () => {
     }
     return [...groups.values()];
   }, [result]);
+  const cancellationCutoffHours = result?.cancellationCutoffHours ?? 2;
 
   const requestCancel = (booking) => setCancelTarget(booking);
   const closeCancel = () => {
@@ -108,7 +109,8 @@ const MyTicketsPage = () => {
             const room = showtime.roomId || {};
             const canCancel = booking.status === "confirmed"
               && showtime.startTime
-              && Date.now() < new Date(showtime.startTime).getTime() - 2 * 60 * 60 * 1000;
+              && Date.now() < new Date(showtime.startTime).getTime()
+                - cancellationCutoffHours * 60 * 60 * 1000;
             return (
               <article className="booking-card" key={booking.id}>
                 <header className="booking-card__header">
@@ -137,7 +139,9 @@ const MyTicketsPage = () => {
                   <Button
                     variant="outline"
                     disabled={!canCancel}
-                    title={canCancel ? "Hủy đơn đặt vé" : "Chỉ có thể hủy trước giờ chiếu ít nhất 2 tiếng"}
+                    title={canCancel
+                      ? "Hủy đơn đặt vé"
+                      : `Chỉ có thể hủy trước giờ chiếu ít nhất ${cancellationCutoffHours} tiếng`}
                     onClick={() => requestCancel(booking)}
                   >
                     Hủy vé
@@ -178,7 +182,7 @@ const MyTicketsPage = () => {
         onCancel={closeCancel}
         onConfirm={confirmCancel}
       >
-        <p>Đơn <strong>{cancelTarget?.code}</strong> sẽ bị hủy cùng tất cả vé trong đơn. Thao tác này chỉ được phép trước giờ chiếu ít nhất 2 tiếng.</p>
+        <p>Đơn <strong>{cancelTarget?.code}</strong> sẽ bị hủy cùng tất cả vé trong đơn. Thao tác này chỉ được phép trước giờ chiếu ít nhất {cancellationCutoffHours} tiếng.</p>
       </ConfirmDialog>
     </section>
   );

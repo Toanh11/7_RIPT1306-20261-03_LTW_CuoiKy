@@ -5,6 +5,7 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import MyTicketsPage from "./pages/MyTicketsPage";
+import MovieDetailPage from "./pages/MovieDetailPage";
 import RegisterPage from "./pages/RegisterPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import AdminHomePage from "./pages/admin/AdminHomePage";
@@ -29,6 +30,7 @@ const App = () => (
   <Routes>
     <Route element={<MainLayout />}>
       <Route index element={<HomePage />} />
+      <Route path="movies/:id" element={<MovieDetailPage />} />
       <Route path="login" element={<LoginPage />} />
       <Route path="register" element={<RegisterPage />} />
       <Route path="verify-email" element={<VerifyEmailPage />} />

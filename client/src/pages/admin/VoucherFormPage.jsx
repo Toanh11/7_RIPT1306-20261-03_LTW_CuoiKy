@@ -73,9 +73,11 @@ const VoucherFormPage = () => {
     if (!/^[A-Z0-9_-]{2,40}$/.test(form.code.trim().toUpperCase())) errors.code = "Mã gồm 2–40 ký tự A–Z, số, gạch ngang hoặc gạch dưới";
     if (!Number.isFinite(value) || value <= 0 || (form.discountType === "percent" && value > 100)) errors.discountValue = form.discountType === "percent" ? "Phần trăm phải từ 1 đến 100" : "Số tiền giảm phải lớn hơn 0";
     if (!Number.isFinite(minAmount) || minAmount < 0) errors.minOrderAmount = "Giá trị đơn tối thiểu không hợp lệ";
-    if (form.maxDiscountAmount && (!Number.isFinite(Number(form.maxDiscountAmount)) || Number(form.maxDiscountAmount) < 0)) errors.maxDiscountAmount = "Mức giảm tối đa không hợp lệ";
+    if (form.maxDiscountAmount && (!Number.isFinite(Number(form.maxDiscountAmount)) || Number(form.maxDiscountAmount) < 1)) errors.maxDiscountAmount = "Mức giảm tối đa phải từ 1₫ trở lên";
     if (!Number.isInteger(limit) || limit < 1) errors.usageLimit = "Số lượt dùng phải là số nguyên dương";
-    if (!form.startDate || !form.endDate || new Date(form.endDate) <= new Date(form.startDate)) errors.endDate = "Ngày kết thúc phải sau ngày bắt đầu";
+    if (!form.startDate || !form.endDate || new Date(form.endDate) <= new Date(form.startDate)) {
+      errors.endDate = "Chọn đầy đủ ngày giờ; thời điểm kết thúc phải sau thời điểm bắt đầu";
+    }
     setFieldErrors(errors);
     return !Object.keys(errors).length;
   };
@@ -122,15 +124,16 @@ const VoucherFormPage = () => {
       <form className="admin-form" onSubmit={submit} noValidate>
         <div className="form-grid">
           <FormInput id="code" label="Mã giảm giá" required value={form.code} error={fieldErrors.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value.toUpperCase() }))} />
+          <p className="form-grid__full inline-hint">Dùng chữ không dấu, không khoảng trắng; ví dụ: MA-CHO-PHIM-HAI.</p>
           <FormInput id="discountType" label="Loại giảm" as="select" value={form.discountType} onChange={update("discountType")}>
             <option value="percent">Phần trăm</option><option value="fixed">Số tiền cố định</option>
           </FormInput>
           <FormInput id="discountValue" label={form.discountType === "percent" ? "Phần trăm giảm (%)" : "Số tiền giảm (₫)"} type="number" min="1" required value={form.discountValue} error={fieldErrors.discountValue} onChange={update("discountValue")} />
           <FormInput id="minOrderAmount" label="Giá trị đơn tối thiểu (₫)" type="number" min="0" value={form.minOrderAmount} error={fieldErrors.minOrderAmount} onChange={update("minOrderAmount")} />
-          {form.discountType === "percent" && <FormInput id="maxDiscountAmount" label="Mức giảm tối đa (₫, tùy chọn)" type="number" min="0" value={form.maxDiscountAmount} error={fieldErrors.maxDiscountAmount} onChange={update("maxDiscountAmount")} />}
+          {form.discountType === "percent" &&           <FormInput id="maxDiscountAmount" label="Mức giảm tối đa (₫, tùy chọn)" type="number" min="1" value={form.maxDiscountAmount} error={fieldErrors.maxDiscountAmount} onChange={update("maxDiscountAmount")} />}
           <FormInput id="usageLimit" label="Tổng lượt sử dụng" type="number" min="1" required value={form.usageLimit} error={fieldErrors.usageLimit} onChange={update("usageLimit")} />
-          <FormInput id="startDate" label="Bắt đầu" type="datetime-local" required value={form.startDate} onChange={update("startDate")} />
-          <FormInput id="endDate" label="Kết thúc" type="datetime-local" required value={form.endDate} error={fieldErrors.endDate} onChange={update("endDate")} />
+          <FormInput id="startDate" label="Bắt đầu (ngày và giờ)" type="datetime-local" required value={form.startDate} onChange={update("startDate")} />
+          <FormInput id="endDate" label="Kết thúc (ngày và giờ)" type="datetime-local" required value={form.endDate} error={fieldErrors.endDate} onChange={update("endDate")} />
           <FormInput id="description" label="Mô tả" as="textarea" rows={4} className="form-grid__full" value={form.description} onChange={update("description")} />
           {id && <label className="switch-field"><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} /><span>Mã đang hoạt động</span></label>}
         </div>
