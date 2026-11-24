@@ -77,7 +77,7 @@ const buildComboLines = async (items, session) => {
     const byId = new Map(combos.map((c) => [c._id.toString(), c]));
     return items.map((i) => {
         const c = byId.get(String(i.comboId));
-        return { combo_id: c._id, name: c.name, price: c.price, quantity: i.quantity };
+        return { comboId: c._id, name: c.name, price: c.price, quantity: i.quantity };
     });
 };
 
@@ -144,15 +144,15 @@ const holdSeats = async ({ userId, showtimeId, seatIds }) => {
             // Bước 5: Tạo booking PENDING
             const newBooking = await BookingRepository.createBooking(
                 {
-                    user_id: userId,
-                    showtime_id: showtimeId,
-                    ticket_amount: ticketAmount,
+                    userId,
+                    showtimeId,
+                    ticketAmount,
                     combos: [],
-                    combo_amount: 0,
-                    voucher_id: null,
-                    voucher_code: null,
-                    discount_amount: 0,
-                    total_amount: ticketAmount,
+                    comboAmount: 0,
+                    voucherId: null,
+                    voucherCode: null,
+                    discountAmount: 0,
+                    totalAmount: ticketAmount,
                     status: "PENDING",
                 },
                 session
@@ -200,23 +200,23 @@ const setCombos = async ({ bookingId, userId, items }) => {
 
             const lines = await buildComboLines(items, session);
             const comboAmount = lines.reduce((sum, c) => sum + c.price * c.quantity, 0);
-            const subtotal = booking.ticket_amount + comboAmount;
+            const subtotal = booking.ticketAmount + comboAmount;
 
             // Nếu đã có voucher thì tính lại, không còn hợp lệ thì gỡ
             let voucherFields = {
-                voucher_id: booking.voucher_id,
-                voucher_code: booking.voucher_code,
+                voucherId: booking.voucherId,
+                voucherCode: booking.voucherCode,
             };
             let discountAmount = 0;
 
-            if (booking.voucher_id) {
+            if (booking.voucherId) {
                 try {
-                    const voucher = await VoucherRepository.findById(booking.voucher_id, session);
+                    const voucher = await VoucherRepository.findById(booking.voucherId, session);
                     await assertVoucherUsable({ voucher, userId, subtotal, session });
                     discountAmount = calculateDiscount(voucher, subtotal);
                 } catch (err) {
                     if (!(err instanceof AppError)) throw err;
-                    voucherFields = { voucher_id: null, voucher_code: null };
+                    voucherFields = { voucherId: null, voucherCode: null };
                     voucherRemoved = true;
                 }
             }
@@ -228,7 +228,7 @@ const setCombos = async ({ bookingId, userId, items }) => {
                     combos: lines,
                     ...voucherFields,
                     ...calculateTotals({
-                        ticketAmount: booking.ticket_amount,
+                        ticketAmount: booking.ticketAmount,
                         comboAmount,
                         discountAmount,
                     }),
@@ -266,7 +266,7 @@ const applyVoucher = async ({ bookingId, userId, code }) => {
             const booking = await getPendingBookingOrThrow({ bookingId, userId, session });
             await assertSeatsStillHeld({ bookingId, userId, session });
 
-            const subtotal = booking.ticket_amount + booking.combo_amount;
+            const subtotal = booking.ticketAmount + booking.comboAmount;
             const voucher = await VoucherRepository.findByCode(code, session);
 
             await assertVoucherUsable({ voucher, userId, subtotal, session });
@@ -277,11 +277,11 @@ const applyVoucher = async ({ bookingId, userId, code }) => {
                 bookingId,
                 userId,
                 fields: {
-                    voucher_id: voucher._id,
-                    voucher_code: voucher.code,
+                    voucherId: voucher._id,
+                    voucherCode: voucher.code,
                     ...calculateTotals({
-                        ticketAmount: booking.ticket_amount,
-                        comboAmount: booking.combo_amount,
+                        ticketAmount: booking.ticketAmount,
+                        comboAmount: booking.comboAmount,
                         discountAmount,
                     }),
                 },
@@ -309,11 +309,11 @@ const removeVoucher = async ({ bookingId, userId }) => {
                 bookingId,
                 userId,
                 fields: {
-                    voucher_id: null,
-                    voucher_code: null,
+                    voucherId: null,
+                    voucherCode: null,
                     ...calculateTotals({
-                        ticketAmount: booking.ticket_amount,
-                        comboAmount: booking.combo_amount,
+                        ticketAmount: booking.ticketAmount,
+                        comboAmount: booking.comboAmount,
                         discountAmount: 0,
                     }),
                 },
@@ -330,6 +330,7 @@ const removeVoucher = async ({ bookingId, userId }) => {
 };
 
 /* ---------------- 4. Xác nhận ---------------- */
+// Tạo n vé (n = số ghế) cùng 1 booking, trong cùng transaction với chốt ghế và voucher
 
 const confirmBooking = async ({ bookingId, userId }) => {
     const session = await mongoose.startSession();
@@ -349,9 +350,9 @@ const confirmBooking = async ({ bookingId, userId }) => {
             // Chốt voucher: kiểm tra lại, tăng lượt dùng và ghi lịch sử
             let discountAmount = 0;
 
-            if (booking.voucher_id) {
-                const subtotal = booking.ticket_amount + booking.combo_amount;
-                const voucher = await VoucherRepository.findById(booking.voucher_id, session);
+            if (booking.voucherId) {
+                const subtotal = booking.ticketAmount + booking.comboAmount;
+                const voucher = await VoucherRepository.findById(booking.voucherId, session);
 
                 await assertVoucherUsable({ voucher, userId, subtotal, session });
 
@@ -379,8 +380,8 @@ const confirmBooking = async ({ bookingId, userId }) => {
             const updated = await BookingRepository.confirmBooking(
                 bookingId,
                 calculateTotals({
-                    ticketAmount: booking.ticket_amount,
-                    comboAmount: booking.combo_amount,
+                    ticketAmount: booking.ticketAmount,
+                    comboAmount: booking.comboAmount,
                     discountAmount,
                 }),
                 session
@@ -403,9 +404,10 @@ const confirmBooking = async ({ bookingId, userId }) => {
                 seats.map((seat) => ({
                     bookingId,
                     userId,
-                    showtimeId: booking.showtime_id,
-                    seatLabel: seat.seat_number,
-                    seatType: seat.seat_type,
+                    showtimeId: booking.showtimeId,
+                    showtimeSeatId: seat._id,
+                    seatLabel: seat.seatNumber,
+                    seatType: seat.seatType,
                     price: seat.price,
                 })),
                 session
@@ -453,7 +455,7 @@ const cancelBooking = async ({ bookingId, userId }) => {
                 throw new AppError("Booking này không thể hủy", 409);
             }
 
-            const showtime = await Showtime.findById(booking.showtime_id).session(session);
+            const showtime = await Showtime.findById(booking.showtimeId).session(session);
             if (!showtime) throw new AppError("Không tìm thấy suất chiếu", 404);
 
             const cutoffTime = showtime.startTime.getTime()
@@ -468,11 +470,12 @@ const cancelBooking = async ({ bookingId, userId }) => {
             await ShowtimeSeatRepository.releaseBookedSeats(bookingId, session);
             await TicketRepository.cancelByBooking(bookingId, userId, session);
 
-            if (booking.voucher_id) {
+            if (booking.voucherId) {
                 const usage = await VoucherRepository.deleteUsageByBooking(bookingId, session);
                 if (usage.deletedCount > 0) {
                     const voucherResult = await VoucherRepository.decrementUsage(
-                        booking.voucher_id,
+                        booking.voucherId,
+                        1,
                         session
                     );
                     if (voucherResult.modifiedCount !== 1) {
@@ -530,9 +533,9 @@ const getMyTickets = async ({ userId, page = 1, limit = 100 }) => {
                         : booking.status === "CANCELLED"
                             ? "cancelled"
                             : "pending",
-                    totalPrice: booking.total_amount,
-                    discountAmount: booking.discount_amount,
-                    voucherCode: booking.voucher_code,
+                    totalPrice: booking.totalAmount,
+                    discountAmount: booking.discountAmount,
+                    voucherCode: booking.voucherCode,
                     combos: (booking.combos || []).map((combo) => ({
                         name: combo.name,
                         quantity: combo.quantity,

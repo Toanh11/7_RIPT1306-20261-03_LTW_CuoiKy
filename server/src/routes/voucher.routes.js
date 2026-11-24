@@ -5,7 +5,7 @@ import {
   listCoupons,
   updateCoupon,
   validateCoupon,
-} from "../controllers/coupon.controller.js";
+} from "../controllers/voucher.controller.js";
 import { requireRole, verifyToken } from "../middlewares/auth.js";
 
 const router = Router();

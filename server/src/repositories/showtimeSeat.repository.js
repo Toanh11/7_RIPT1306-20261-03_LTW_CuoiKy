@@ -5,55 +5,55 @@ import { SEAT_HOLD_DURATION_MS } from "../config/booking.js";
 
 const findSeatsForHold = async ({ showtimeId, seatIds, session }) => {
     return showtimeSeat
-        .find({ showtime_id: showtimeId, seat_id: { $in: seatIds } })
+        .find({ showtimeId, seatId: { $in: seatIds } })
         .session(session);
 };
 
 const findSeatsByShowtime = async (showtimeId) => {
     return showtimeSeat
-        .find({ showtime_id: showtimeId })
-        .select("seat_id seat_number seat_type seat_row seat_col price status locked_by locked_until")
+        .find({ showtimeId })
+        .select("seatId seatNumber seatType seatRow seatCol price status lockedBy lockedUntil")
         .lean();
 };
 
-// locked_by dùng để kiểm tra quyền sở hữu
+// lockedBy dùng để kiểm tra quyền sở hữu
 const findSeatsByBooking = async ({ bookingId, userId }) => {
     return showtimeSeat
-        .find({ booking_id: bookingId, locked_by: userId })
-        .select("seat_id seat_number seat_type price status locked_until")
+        .find({ bookingId, lockedBy: userId })
+        .select("seatId seatNumber seatType price status lockedUntil")
         .lean();
 };
 
 // Ghế đã BOOKED của booking, dùng để tạo vé
 const findBookedSeatsByBooking = async ({ bookingId, userId, session }) => {
     return showtimeSeat
-        .find({ booking_id: bookingId, locked_by: userId, status: "BOOKED" })
+        .find({ bookingId, lockedBy: userId, status: "BOOKED" })
         .session(session)
         .lean();
 };
 
 const countSeatsByBooking = async (bookingId, session) => {
-    return showtimeSeat.countDocuments({ booking_id: bookingId }).session(session);
+    return showtimeSeat.countDocuments({ bookingId }).session(session);
 };
 
 const countHeldSeatsByBooking = async ({ bookingId, userId, session }) => {
     return showtimeSeat
         .countDocuments({
-            booking_id: bookingId,
-            locked_by: userId,
+            bookingId,
+            lockedBy: userId,
             status: "LOCKED",
-            locked_until: { $gt: new Date() },
+            lockedUntil: { $gt: new Date() },
         })
         .session(session);
 };
 
 /* ---------- Ghi ---------- */
 
-// Khóa theo seat_number vì ghế được sinh từ Room (seat_id chỉ là id mới)
+// Khóa theo seatNumber vì ghế được sinh từ Room (seatId chỉ là id mới)
 const upsertManyForShowtime = async (docs, session) => {
     const ops = docs.map((doc) => ({
         updateOne: {
-            filter: { showtime_id: doc.showtime_id, seat_number: doc.seat_number },
+            filter: { showtimeId: doc.showtimeId, seatNumber: doc.seatNumber },
             update: { $setOnInsert: doc },
             upsert: true,
         },
@@ -65,17 +65,17 @@ const upsertManyForShowtime = async (docs, session) => {
 // Đổi giá cho ghế còn trống (ghế đã giữ/đã bán giữ nguyên giá)
 const updatePriceByType = async ({ showtimeId, seatType, price, session }) => {
     return showtimeSeat.updateMany(
-        { showtime_id: showtimeId, seat_type: seatType, status: "AVAILABLE" },
+        { showtimeId, seatType, status: "AVAILABLE" },
         { $set: { price } },
         { session }
     );
 };
 
-// Hủy toàn bộ ghế khi hủy suất chiếu (giữ booking_id để tra cứu)
+// Hủy toàn bộ ghế khi hủy suất chiếu (giữ bookingId để tra cứu)
 const cancelByShowtime = async (showtimeId, session) => {
     return showtimeSeat.updateMany(
-        { showtime_id: showtimeId },
-        { $set: { status: "CANCELLED", locked_by: null, locked_until: null } },
+        { showtimeId },
+        { $set: { status: "CANCELLED", lockedBy: null, lockedUntil: null } },
         { session }
     );
 };
@@ -86,19 +86,19 @@ const lockSeats = async ({ showtimeId, seatIds, userId, bookingId, session }) =>
 
     return showtimeSeat.updateMany(
         {
-            showtime_id: showtimeId,
-            seat_id: { $in: seatIds },
+            showtimeId,
+            seatId: { $in: seatIds },
             $or: [
                 { status: "AVAILABLE" },
-                { status: "LOCKED", locked_until: { $lte: now } },
+                { status: "LOCKED", lockedUntil: { $lte: now } },
             ],
         },
         {
             $set: {
                 status: "LOCKED",
-                locked_by: userId,
-                locked_until: new Date(now.getTime() + SEAT_HOLD_DURATION_MS),
-                booking_id: bookingId,
+                lockedBy: userId,
+                lockedUntil: new Date(now.getTime() + SEAT_HOLD_DURATION_MS),
+                bookingId,
             },
         },
         { session }
@@ -108,25 +108,25 @@ const lockSeats = async ({ showtimeId, seatIds, userId, bookingId, session }) =>
 const confirmSeats = async ({ bookingId, userId, session }) => {
     return showtimeSeat.updateMany(
         {
-            booking_id: bookingId,
-            locked_by: userId,
+            bookingId,
+            lockedBy: userId,
             status: "LOCKED",
-            locked_until: { $gt: new Date() },
+            lockedUntil: { $gt: new Date() },
         },
-        { $set: { status: "BOOKED", locked_until: null } },
+        { $set: { status: "BOOKED", lockedUntil: null } },
         { session }
     );
 };
 
 const releaseSeats = async (bookingId, session) => {
     return showtimeSeat.updateMany(
-        { booking_id: bookingId, status: "LOCKED" },
+        { bookingId, status: "LOCKED" },
         {
             $set: {
                 status: "AVAILABLE",
-                locked_by: null,
-                locked_until: null,
-                booking_id: null,
+                lockedBy: null,
+                lockedUntil: null,
+                bookingId: null,
             },
         },
         { session }
@@ -134,13 +134,13 @@ const releaseSeats = async (bookingId, session) => {
 };
 
 const releaseBookedSeats = (bookingId, session) => showtimeSeat.updateMany(
-    { booking_id: bookingId, status: "BOOKED" },
+    { bookingId, status: "BOOKED" },
     {
         $set: {
             status: "AVAILABLE",
-            locked_by: null,
-            locked_until: null,
-            booking_id: null,
+            lockedBy: null,
+            lockedUntil: null,
+            bookingId: null,
         },
     },
     { session }
@@ -148,13 +148,13 @@ const releaseBookedSeats = (bookingId, session) => showtimeSeat.updateMany(
 
 const releaseExpiredSeats = async () => {
     return showtimeSeat.updateMany(
-        { status: "LOCKED", locked_until: { $lte: new Date() } },
+        { status: "LOCKED", lockedUntil: { $lte: new Date() } },
         {
             $set: {
                 status: "AVAILABLE",
-                locked_by: null,
-                locked_until: null,
-                booking_id: null,
+                lockedBy: null,
+                lockedUntil: null,
+                bookingId: null,
             },
         }
     );

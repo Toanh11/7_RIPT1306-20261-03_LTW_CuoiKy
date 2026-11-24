@@ -26,14 +26,16 @@ const createUsage = async ({ voucherId, userId, bookingId, session }) => {
     const [usage] = await VoucherUsage.create([{ voucherId, userId, bookingId }], { session });
     return usage;
 };
+// Hoàn lượt dùng (khi hủy); không cho usedCount xuống dưới 0
+const decrementUsage = async (voucherId, count, session) => {
+    return Voucher.updateOne(
+        { _id: voucherId, usedCount: { $gte: count } },
+        { $inc: { usedCount: -count } },
+        { session }
+    );
+};
 
 const deleteUsageByBooking = (bookingId, session) => VoucherUsage.deleteOne({ bookingId }, { session });
-
-const decrementUsage = (voucherId, session) => Voucher.updateOne(
-    { _id: voucherId, usedCount: { $gt: 0 } },
-    { $inc: { usedCount: -1 } },
-    { session }
-);
 
 export default {
     findByCode,

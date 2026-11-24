@@ -16,6 +16,8 @@ const formatDate = (value) => new Intl.DateTimeFormat("vi-VN", {
   month: "2-digit",
 }).format(new Date(value));
 
+const EMPTY_SHOWTIMES = [];
+
 const MovieDetailPage = () => {
   const { id } = useParams();
 
@@ -29,7 +31,7 @@ const MovieDetailPage = () => {
   );
 
   const movie = movieState.data?.movie;
-  const showtimes = showtimeState.data?.showtimes || [];
+  const showtimes = showtimeState.data?.showtimes ?? EMPTY_SHOWTIMES;
 
   const showtimesByDate = useMemo(() => {
     const groups = new Map();

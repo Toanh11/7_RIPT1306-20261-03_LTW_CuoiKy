@@ -16,6 +16,7 @@ import RoomListPage from "./pages/admin/RoomListPage";
 import VoucherFormPage from "./pages/admin/VoucherFormPage";
 import VoucherListPage from "./pages/admin/VoucherListPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminShowtimesPage from "./pages/AdminShowtimesPage";
 
 const NotFoundPage = () => (
   <section className="not-found page-container">
@@ -47,6 +48,7 @@ const App = () => (
         <Route path="rooms" element={<RoomListPage />} />
         <Route path="rooms/new" element={<RoomFormPage />} />
         <Route path="rooms/:id/edit" element={<RoomFormPage />} />
+        <Route path="showtimes" element={<AdminShowtimesPage />} />
         <Route path="vouchers" element={<VoucherListPage />} />
         <Route path="vouchers/new" element={<VoucherFormPage />} />
         <Route path="vouchers/:id/edit" element={<VoucherFormPage />} />

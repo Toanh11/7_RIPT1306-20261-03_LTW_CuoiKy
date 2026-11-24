@@ -8,19 +8,19 @@ const createBooking = async (data, session) => {
 const findPendingBooking = async ({ bookingId, userId, session }) => {
     return Booking.findOne({
         _id: bookingId,
-        user_id: userId,
+        userId,
         status: "PENDING",
     }).session(session);
 };
 
 const findBookingForUser = ({ bookingId, userId, session }) => {
-    return Booking.findOne({ _id: bookingId, user_id: userId }).session(session);
+    return Booking.findOne({ _id: bookingId, userId }).session(session);
 };
 
 // Đếm booking PENDING còn trong thời gian giữ ghế của một user
 const countActivePending = async ({ userId, since, session }) => {
     return Booking.countDocuments({
-        user_id: userId,
+        userId,
         status: "PENDING",
         createdAt: { $gt: since },
     }).session(session);
@@ -29,7 +29,7 @@ const countActivePending = async ({ userId, since, session }) => {
 // Cập nhật combo / voucher / tổng tiền của booking PENDING
 const updatePricing = async ({ bookingId, userId, fields, session }) => {
     return Booking.findOneAndUpdate(
-        { _id: bookingId, user_id: userId, status: "PENDING" },
+        { _id: bookingId, userId, status: "PENDING" },
         { $set: fields },
         { new: true, session }
     );
@@ -46,16 +46,16 @@ const confirmBooking = async (bookingId, finalFields, session) => {
 
 const cancelPendingBooking = async ({ bookingId, userId, session }) => {
     return Booking.updateOne(
-        { _id: bookingId, user_id: userId, status: "PENDING" },
-        { $set: { status: "CANCELLED", cancelled_at: new Date() } },
+        { _id: bookingId, userId, status: "PENDING" },
+        { $set: { status: "CANCELLED", cancelledAt: new Date() } },
         { session }
     );
 };
 
 const cancelConfirmedBooking = async ({ bookingId, userId, session }) => {
     return Booking.updateOne(
-        { _id: bookingId, user_id: userId, status: "CONFIRMED" },
-        { $set: { status: "CANCELLED", cancelled_at: new Date() } },
+        { _id: bookingId, userId, status: "CONFIRMED" },
+        { $set: { status: "CANCELLED", cancelledAt: new Date() } },
         { session }
     );
 };
@@ -64,8 +64,27 @@ const cancelConfirmedBooking = async ({ bookingId, userId, session }) => {
 const cancelExpiredPendingBookings = async (createdBefore) => {
     return Booking.updateMany(
         { status: "PENDING", createdAt: { $lte: createdBefore } },
-        { $set: { status: "CANCELLED", cancelled_at: new Date() } }
+        { $set: { status: "CANCELLED", cancelledAt: new Date() } }
     );
+};
+
+// Các đơn còn hiệu lực của một suất chiếu (dùng khi hủy suất)
+const findActiveByShowtime = async (showtimeId, session) => {
+  return Booking.find({
+    showtimeId,
+    status: { $in: ["PENDING", "CONFIRMED"] },
+  })
+    .select("_id status voucherId")
+    .session(session);
+};
+
+// Hủy hàng loạt đơn theo danh sách ID
+const cancelManyByIds = async (bookingIds, session) => {
+  return Booking.updateMany(
+    { _id: { $in: bookingIds }, status: { $in: ["PENDING", "CONFIRMED"] } },
+    { $set: { status: "CANCELLED", cancelledAt: new Date() } },
+    { session }
+  );
 };
 
 const BookingRepository = {
@@ -78,6 +97,9 @@ const BookingRepository = {
     cancelPendingBooking,
     cancelConfirmedBooking,
     cancelExpiredPendingBookings,
+    findActiveByShowtime,
+    cancelManyByIds,
+
 };
 
 export default BookingRepository;

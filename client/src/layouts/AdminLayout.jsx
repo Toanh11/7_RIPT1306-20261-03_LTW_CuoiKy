@@ -3,7 +3,7 @@ import { NavLink, Outlet } from "react-router-dom";
 const adminLinks = [
   { to: "/admin/movies", label: "Phim", icon: "▣" },
   { to: "/admin/rooms", label: "Phòng chiếu", icon: "▦" },
-  { to: "/admin/showtimes", label: "Suất chiếu", icon: "◷", disabled: true },
+  { to: "/admin/showtimes", label: "Suất chiếu", icon: "◷" },
   { to: "/admin/combos", label: "Combo", icon: "▤", disabled: true },
   { to: "/admin/vouchers", label: "Mã giảm giá", icon: "%" },
   { to: "/admin/check-in", label: "Check-in vé", icon: "▧", disabled: true },

@@ -18,3 +18,8 @@ export const createShowtimeSchema = Joi.object({
   priceNormal: Joi.number().positive().required().label("Giá ghế thường"),
   priceVip: Joi.number().positive().required().label("Giá ghế VIP"),
 });
+
+export const updateShowtimeSchema = Joi.object({
+  priceNormal: Joi.number().positive().label("Giá ghế thường"),
+  priceVip: Joi.number().positive().label("Giá ghế VIP"),
+}).or("priceNormal", "priceVip");

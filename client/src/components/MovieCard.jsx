@@ -14,7 +14,7 @@ const MovieCard = ({ movie }) => {
   return (
     <Link to={`/movies/${_id}`} className="movie-card">
       <div className="movie-card__poster">
-        {status !== "comingSoon" && <span className="movie-card__hot">HOT</span>}
+        {status === "nowShowing" && <span className="movie-card__hot">HOT</span>}
         {posterUrl ? (
           <img src={posterUrl} alt={`Poster phim ${title}`} loading="lazy" />
         ) : (

@@ -7,8 +7,8 @@ const EmptyState = ({
   icon = <SearchX className="h-12 w-12 text-gray-400" aria-hidden="true" />,
   children,
 }) => (
-  <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-    <span className="text-5xl" aria-hidden="true">
+  <div className="empty">
+    <span className="icon" aria-hidden="true">
       {icon}
     </span>
     <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">{title}</h3>

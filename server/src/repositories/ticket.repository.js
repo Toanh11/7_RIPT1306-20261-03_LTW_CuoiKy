@@ -8,7 +8,7 @@ const listForUser = async ({ userId, page, limit }) => {
         Ticket.find(filter)
             .populate({
                 path: "bookingId",
-                select: "user_id showtime_id combos combo_amount voucher_code discount_amount total_amount status cancelled_at",
+                select: "userId showtimeId combos comboAmount voucherCode discountAmount totalAmount status cancelledAt",
             })
             .populate({
                 path: "showtimeId",
@@ -29,8 +29,17 @@ const listForUser = async ({ userId, page, limit }) => {
 
 const cancelByBooking = (bookingId, userId, session) => Ticket.updateMany(
     { bookingId, userId, status: "valid" },
-    { $set: { status: "cancelled" } },
+    { $set: { status: "cancelled", cancelledAt: new Date() } },
     { session }
 );
 
-export default { createMany, listForUser, cancelByBooking };
+// Hủy các vé còn hiệu lực của các đơn (vé đã dùng giữ nguyên)
+const cancelValidByBookingIds = async (bookingIds, session) => {
+    return Ticket.updateMany(
+        { bookingId: { $in: bookingIds }, status: "valid" },
+        { $set: { status: "cancelled", cancelledAt: new Date() } },
+        { session }
+    );
+};
+
+export default { createMany, listForUser, cancelByBooking, cancelValidByBookingIds };

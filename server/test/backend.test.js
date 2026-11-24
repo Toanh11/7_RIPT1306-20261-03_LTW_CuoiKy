@@ -20,7 +20,7 @@ import {
   resetPassword,
 } from "../src/controllers/auth.controller.js";
 import { createCatalogController } from "../src/controllers/catalog.controller.js";
-import { validateCoupon } from "../src/controllers/coupon.controller.js";
+import { validateCoupon } from "../src/controllers/voucher.controller.js";
 import { requireRole, verifyToken } from "../src/middlewares/auth.js";
 import bookingRoutes from "../src/routes/booking.route.js";
 import legacyBookingRoutes from "../src/routes/booking.routes.js";
@@ -163,9 +163,9 @@ test("my-ticket response adapts booking fields and status for the client", async
       bookingId: {
         _id: "booking-id",
         status: "CONFIRMED",
-        total_amount: 120000,
-        discount_amount: 10000,
-        voucher_code: "MOVIE10",
+        totalAmount: 120000,
+        discountAmount: 10000,
+        voucherCode: "MOVIE10",
         combos: [{ name: "Popcorn", quantity: 1, price: 25000 }],
       },
       showtimeId: { startTime: new Date("2030-01-01T10:00:00.000Z") },
@@ -210,8 +210,8 @@ test("confirmed booking cancellation releases seats, tickets, and voucher usage"
   });
   BookingRepository.findBookingForUser = async () => ({
     status: "CONFIRMED",
-    showtime_id: "507f1f77bcf86cd799439012",
-    voucher_id: "507f1f77bcf86cd799439013",
+    showtimeId: "507f1f77bcf86cd799439012",
+    voucherId: "507f1f77bcf86cd799439013",
   });
   BookingRepository.cancelConfirmedBooking = async () => ({ modifiedCount: 1 });
   Showtime.findById = () => ({
@@ -258,7 +258,7 @@ test("confirmed booking cancellation is rejected within the cutoff window", asyn
   });
   BookingRepository.findBookingForUser = async () => ({
     status: "CONFIRMED",
-    showtime_id: "507f1f77bcf86cd799439012",
+    showtimeId: "507f1f77bcf86cd799439012",
   });
   Showtime.findById = () => ({
     session: async () => ({ startTime: new Date(Date.now() + 60 * 60 * 1000) }),
@@ -1080,45 +1080,45 @@ test("schema models reject invalid catalog, voucher, showtime, and booking value
   }
 
   const booking = new Booking({
-    user_id: "507f1f77bcf86cd799439011",
-    showtime_id: "507f1f77bcf86cd799439012",
-    ticket_amount: -1,
-    total_amount: 0,
+    userId: "507f1f77bcf86cd799439011",
+    showtimeId: "507f1f77bcf86cd799439012",
+    ticketAmount: -1,
+    totalAmount: 0,
   });
   await assert.rejects(booking.validate(), { name: "ValidationError" });
 
   const seat = new ShowtimeSeat({
-    showtime_id: "507f1f77bcf86cd799439012",
-    room_id: "507f1f77bcf86cd799439014",
-    seat_id: "507f1f77bcf86cd799439015",
-    seat_number: "A1",
-    seat_type: "normal",
-    seat_row: 1,
-    seat_col: 1,
+    showtimeId: "507f1f77bcf86cd799439012",
+    roomId: "507f1f77bcf86cd799439014",
+    seatId: "507f1f77bcf86cd799439015",
+    seatNumber: "A1",
+    seatType: "normal",
+    seatRow: 1,
+    seatCol: 1,
     price: 100,
     status: "BOOKED",
-    locked_by: "507f1f77bcf86cd799439011",
-    booking_id: "507f1f77bcf86cd799439013",
+    lockedBy: "507f1f77bcf86cd799439011",
+    bookingId: "507f1f77bcf86cd799439013",
   });
   await seat.validate();
 
   const invalidTotals = new Booking({
-    user_id: "507f1f77bcf86cd799439011",
-    showtime_id: "507f1f77bcf86cd799439012",
-    ticket_amount: 100,
-    combo_amount: 0,
-    discount_amount: 10,
-    total_amount: 95,
+    userId: "507f1f77bcf86cd799439011",
+    showtimeId: "507f1f77bcf86cd799439012",
+    ticketAmount: 100,
+    comboAmount: 0,
+    discountAmount: 10,
+    totalAmount: 95,
   });
   await assert.rejects(invalidTotals.validate(), { name: "ValidationError" });
 
   const validBooking = new Booking({
-    user_id: "507f1f77bcf86cd799439011",
-    showtime_id: "507f1f77bcf86cd799439012",
-    ticket_amount: 100,
-    combo_amount: 0,
-    discount_amount: 0,
-    total_amount: 100,
+    userId: "507f1f77bcf86cd799439011",
+    showtimeId: "507f1f77bcf86cd799439012",
+    ticketAmount: 100,
+    comboAmount: 0,
+    discountAmount: 0,
+    totalAmount: 100,
   });
   await validBooking.validate();
 
