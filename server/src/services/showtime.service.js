@@ -30,6 +30,11 @@ const getSeatMap = async ({ showtimeId, userId }) => {
         throw new AppError("Suất chiếu không hợp lệ", 400);
     }
 
+    const openShowtime = await ShowtimeRepository.findOpenById(showtimeId);
+    if (!openShowtime) {
+        throw new AppError("Không tìm thấy suất chiếu đang mở", 404);
+    }
+
     const now = new Date();
     const rawSeats = await ShowtimeSeatRepository.findSeatsByShowtime(showtimeId);
 
@@ -134,19 +139,23 @@ const releaseExpiredHolds = async () => {
     };
 };
 
-const listShowtimes = async ({ movieId, roomId, date } = {}) => {
+const listShowtimes = async ({ movieId, roomId, date, includePast = false } = {}) => {
     const filter = { status: "scheduled" };
+    // trang quản trị xem cả suất đã qua
+    if (!includePast) filter.startTime = { $gte: new Date() };
     if (movieId) filter.movieId = movieId;
     if (roomId) filter.roomId = roomId;
+
     if (date) {
         const utcDate = new Date(`${date}T00:00:00.000Z`);
-        const start = new Date(`${date}T00:00:00.000+07:00`);
         if (Number.isNaN(utcDate.getTime()) || utcDate.toISOString().slice(0, 10) !== date) {
             throw new AppError("Ngày lọc không hợp lệ", 400);
         }
+        const dayStart = new Date(`${date}T00:00:00.000+07:00`);
         filter.startTime = {
-            $gte: start,
-            $lt: new Date(start.getTime() + 24 * 60 * 60 * 1000),
+            // Nếu lọc đúng ngày hôm nay thì vẫn không lấy các suất đã qua giờ
+            $gte: new Date(Math.max(dayStart.getTime(), now.getTime())),
+            $lt: new Date(dayStart.getTime() + 24 * 60 * 60 * 1000),
         };
     }
 
@@ -192,6 +201,7 @@ const createShowtime = async (payload) => {
                 throw new AppError("Giờ bắt đầu phải ở trong tương lai", 400);
             }
             const endTime = calcEndTime(startTime, movie.duration);
+            await RoomRepository.touch(room._id, session);
             const conflict = await ShowtimeRepository.findOverlapping({
                 roomId: room._id,
                 startTime,
