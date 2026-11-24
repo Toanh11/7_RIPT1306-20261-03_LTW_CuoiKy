@@ -1,4 +1,5 @@
 import ShowtimeService from "../services/showtime.service.js";
+import { updateShowtime as updateShowtimeService, ShowtimeEditError } from "../services/showtimeEdit.service.js";
 
 const listShowtimes = async (req, res, next) => {
   try {
@@ -46,15 +47,13 @@ const createShowtime = async (req, res, next) => {
   }
 };
 
-const updateShowtime = async (req, res, next) => {
+const updateShowtime = async (req, res) => {
   try {
-    const showtime = await ShowtimeService.updateShowtime({
-      showtimeId: req.params.id,
-      payload: req.body,
-    });
+    const showtime = await updateShowtimeService(req.params.id, req.body);
     return res.status(200).json({ message: "Cập nhật suất chiếu thành công", showtime });
-  } catch (error) {
-    next(error);
+  } catch (err) {
+    if (err instanceof ShowtimeEditError) return res.status(err.status).json({ message: err.message, ...err.extra });
+    throw err;
   }
 };
 

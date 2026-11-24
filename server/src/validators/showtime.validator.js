@@ -20,6 +20,9 @@ export const createShowtimeSchema = Joi.object({
 });
 
 export const updateShowtimeSchema = Joi.object({
+  movieId: objectId.label("Phim"),
+  roomId: objectId.label("Phòng"),
+  startTime: Joi.date().iso().greater("now").label("Giờ bắt đầu"),
   priceNormal: Joi.number().positive().label("Giá ghế thường"),
   priceVip: Joi.number().positive().label("Giá ghế VIP"),
-}).or("priceNormal", "priceVip");
+}).min(1);

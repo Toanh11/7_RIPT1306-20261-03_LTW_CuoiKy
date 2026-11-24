@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { idParamsSchema } from "../validators/common.js";
+
 import {
   cancelShowtime,
   createShowtime,
@@ -21,7 +23,7 @@ router.get("/", validate(listShowtimesQuerySchema, "query"), listShowtimes);
 router.get("/:id/seats", optionalAuth, seatMapLimiter, getSeatMap);
 router.get("/:id", getShowtime);
 router.post("/", verifyToken, requireRole("admin"), validate(createShowtimeSchema), createShowtime);
-router.put("/:id", verifyToken, requireRole("admin"), validate(updateShowtimeSchema), updateShowtime);
+router.put("/:id", verifyToken, requireRole("admin"), validate(idParamsSchema, "params"), validate(updateShowtimeSchema), updateShowtime);
 router.delete("/:id", verifyToken, requireRole("admin"), cancelShowtime);
 
 export default router;

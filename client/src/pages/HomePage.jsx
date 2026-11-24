@@ -96,7 +96,7 @@ const HomePage = () => {
       </section>
 
       <section id="movie-list" className="page-container section-block">
-        <div className="movie-tools">
+                <div className="mb-6 flex flex-wrap items-end gap-3">
           <div role="tablist" aria-label="Loại phim" className="movie-tabs">
             {TABS.map((tab) => (
               <button
@@ -111,8 +111,8 @@ const HomePage = () => {
               </button>
             ))}
           </div>
-          <div className="movie-filters">
-            <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
+          <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
+          <div className="ml-auto">
             <FilterBar genre={genre} date={date} onChange={(changes) => updateParams(changes)} onClear={clearFilters} />
           </div>
         </div>
