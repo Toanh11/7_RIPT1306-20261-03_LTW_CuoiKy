@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService } from "../services";
@@ -17,7 +17,8 @@ const PAGE_SIZE = 8; // 4 cột x 2 hàng
 
 const HomePage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [resetKey, setResetKey] = useState(0);
+  const [resetKey, setResetKey] = useState(0); // đổi để dựng lại ô tìm kiếm khi bấm "Xóa bộ lọc"
+  const listRef = useRef(null);
 
   const status = searchParams.get("status") === "comingSoon" ? "comingSoon" : "nowShowing";
   const search = searchParams.get("search") ?? "";
@@ -25,6 +26,7 @@ const HomePage = () => {
   const date = searchParams.get("date") ?? "";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
+  // Đổi bộ lọc thì về trang 1 (trừ khi chính là đổi trang).
   const updateParams = (changes, { keepPage = false } = {}) => {
     const next = new URLSearchParams(searchParams);
     Object.entries(changes).forEach(([key, value]) => {
@@ -53,17 +55,19 @@ const HomePage = () => {
     content = <Spinner />;
   } else if (error) {
     content = (
-      <div role="alert" className="py-12 text-center">
-        <p className="text-red-600 dark:text-red-400">{error.message}</p>
-        <button type="button" onClick={refetch} className="mt-3 rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600">
-          Thử lại
-        </button>
+      <div role="alert" className="center">
+        <p className="alert" style={{ display: "inline-block" }}>{error.message}</p>
+        <div style={{ marginTop: 12 }}>
+          <button type="button" onClick={refetch} className="btn">
+            Thử lại
+          </button>
+        </div>
       </div>
     );
   } else if (movies.length === 0) {
     content = hasFilter ? (
       <EmptyState title="Không tìm thấy phim phù hợp" message="Hãy thử từ khóa hoặc bộ lọc khác.">
-        <button type="button" onClick={clearFilters} className="rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600">
+        <button type="button" onClick={clearFilters} className="btn">
           Xóa bộ lọc
         </button>
       </EmptyState>
@@ -80,33 +84,43 @@ const HomePage = () => {
   }
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="mb-4 text-2xl font-bold text-gray-900 dark:text-gray-100">{TABS.find((t) => t.value === status).label}</h1>
+    <div className="page">
+      <section className="hero">
+        <h1>
+          Xem phim đỉnh,
+          <br />
+          đặt vé <em>trong 30 giây</em>
+        </h1>
+        <p>Chọn phim, chọn suất, chọn ghế yêu thích — mọi thứ gọn gàng trên một màn hình.</p>
+        <button type="button" className="btn" onClick={() => listRef.current?.scrollIntoView({ behavior: "smooth" })}>
+          Đặt vé ngay ▸
+        </button>
+      </section>
 
-      <div role="tablist" aria-label="Loại phim" className="mb-4 inline-flex rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
-        {TABS.map((tab) => (
-          <button
-            key={tab.value}
-            type="button"
-            role="tab"
-            aria-selected={status === tab.value}
-            onClick={() => updateParams({ status: tab.value })}
-            className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-              status === tab.value ? "bg-red-500 text-white" : "text-gray-700 hover:bg-gray-200 dark:text-gray-200 dark:hover:bg-gray-700"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <section ref={listRef} aria-label="Danh sách phim">
+        <div role="tablist" aria-label="Loại phim" className="tabs">
+          {TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={status === tab.value}
+              className={status === tab.value ? "on" : ""}
+              onClick={() => updateParams({ status: tab.value })}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
-        <FilterBar genre={genre} date={date} onChange={(changes) => updateParams(changes)} onClear={clearFilters} />
-      </div>
+        <div className="tools">
+          <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
+          <FilterBar genre={genre} date={date} onChange={(changes) => updateParams(changes)} onClear={clearFilters} />
+        </div>
 
-      {content}
-    </section>
+        {content}
+      </section>
+    </div>
   );
 };
 
