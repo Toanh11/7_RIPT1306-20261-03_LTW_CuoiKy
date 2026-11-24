@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService, showtimeService } from "../services";
+import Poster from "../components/Poster";
 import ShowtimeList from "../components/ShowtimeList";
 import Spinner from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
@@ -9,8 +10,6 @@ const STATUS_LABEL = { nowShowing: "Đang chiếu", comingSoon: "Sắp chiếu",
 
 // youtubeId có thể là mã 11 ký tự hoặc cả đường dẫn YouTube; lấy ra mã.
 const toYoutubeId = (value = "") => value.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)?.[1] ?? value.trim();
-
-const linkButton = "rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600";
 
 const MovieDetailPage = () => {
   const { id } = useParams();
@@ -24,26 +23,30 @@ const MovieDetailPage = () => {
 
   if (movieQuery.error && !notFound) {
     return (
-      <div role="alert" className="py-12 text-center">
-        <p className="text-red-600 dark:text-red-400">{movieQuery.error.message}</p>
-        <button type="button" onClick={movieQuery.refetch} className={`mt-3 ${linkButton}`}>
-          Thử lại
-        </button>
+      <div role="alert" className="center">
+        <p className="alert" style={{ display: "inline-block" }}>{movieQuery.error.message}</p>
+        <div style={{ marginTop: 12 }}>
+          <button type="button" onClick={movieQuery.refetch} className="btn">
+            Thử lại
+          </button>
+        </div>
       </div>
     );
   }
 
   if (notFound) {
     return (
-      <EmptyState title="Không tìm thấy phim" message="Phim không tồn tại hoặc đã ngừng hoạt động." icon="🔍">
-        <Link to="/" className={linkButton}>
-          Về trang chủ
-        </Link>
-      </EmptyState>
+      <div className="page">
+        <EmptyState title="Không tìm thấy phim" message="Phim không tồn tại hoặc đã ngừng hoạt động." icon="🔍">
+          <Link to="/" className="btn">
+            Về trang chủ
+          </Link>
+        </EmptyState>
+      </div>
     );
   }
 
-  const { title, genre = [], duration, description, posterUrl, youtubeId, status, releaseDate } = movie;
+  const { title, genre = [], duration, description, youtubeId, status, releaseDate } = movie;
   const showtimes = showtimeQuery.data?.showtimes ?? [];
 
   let showtimeContent;
@@ -51,70 +54,62 @@ const MovieDetailPage = () => {
     showtimeContent = <Spinner size="sm" label="Đang tải suất chiếu..." />;
   } else if (showtimeQuery.error) {
     showtimeContent = (
-      <div role="alert" className="py-6 text-center">
-        <p className="text-red-600 dark:text-red-400">{showtimeQuery.error.message}</p>
-        <button type="button" onClick={showtimeQuery.refetch} className={`mt-3 ${linkButton}`}>
-          Thử lại
-        </button>
+      <div role="alert" className="center">
+        <p className="alert" style={{ display: "inline-block" }}>{showtimeQuery.error.message}</p>
+        <div style={{ marginTop: 12 }}>
+          <button type="button" onClick={showtimeQuery.refetch} className="btn">
+            Thử lại
+          </button>
+        </div>
       </div>
     );
   } else if (showtimes.length === 0) {
-    showtimeContent = <EmptyState title="Chưa có suất chiếu" message="Hãy quay lại sau khi rạp cập nhật lịch chiếu." icon="🎟️" />;
+    showtimeContent = (
+      <div className="box">
+        <p className="muted" style={{ margin: 0 }}>Chưa có suất chiếu. Hãy quay lại sau nhé!</p>
+      </div>
+    );
   } else {
     showtimeContent = <ShowtimeList showtimes={showtimes} />;
   }
 
   return (
-    <article className="mx-auto max-w-6xl px-4 py-6">
-      <Link to="/" className="mb-4 inline-block text-sm text-red-500 hover:underline">
+    <article className="page">
+      <Link to="/" className="back">
         ← Về trang chủ
       </Link>
-
-      <div className="grid gap-6 md:grid-cols-[260px_1fr]">
-        <div className="aspect-[2/3] overflow-hidden rounded-lg bg-gray-200 dark:bg-gray-700">
-          {posterUrl ? (
-            <img src={posterUrl} alt={`Poster phim ${title}`} className="h-full w-full object-cover" />
-          ) : (
-            <div role="img" aria-label={`Chưa có poster phim ${title}`} className="flex h-full items-center justify-center text-6xl">
-              🎬
-            </div>
-          )}
-        </div>
-
+      <div className="two">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{title}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-            {STATUS_LABEL[status] && (
-              <span className="rounded bg-red-500 px-2 py-0.5 text-xs font-semibold text-white">{STATUS_LABEL[status]}</span>
-            )}
-            {genre.length > 0 && <span>{genre.join(", ")}</span>}
-            {duration && <span>· {duration} phút</span>}
-            {releaseDate && <span>· Khởi chiếu {new Date(releaseDate).toLocaleDateString("vi-VN")}</span>}
-          </div>
-          {description && <p className="mt-4 whitespace-pre-line text-gray-700 dark:text-gray-200">{description}</p>}
+          <Poster movie={movie} showTag={false} />
+        </div>
+        <div>
+          <span className={`st ${status === "ended" ? "x" : ""}`}>{STATUS_LABEL[status] ?? "Phim"}</span>
+          <h1 style={{ marginTop: 10 }}>{title}</h1>
+          <p className="muted">
+            {[genre.join(", "), duration ? `${duration} phút` : "", releaseDate ? `Khởi chiếu ${new Date(releaseDate).toLocaleDateString("vi-VN")}` : ""]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {description && <p style={{ whiteSpace: "pre-line" }}>{description}</p>}
 
-          <h2 className="mb-2 mt-6 text-lg font-semibold text-gray-900 dark:text-gray-100">Trailer</h2>
-          {youtubeId ? (
-            <iframe
-              className="aspect-video w-full rounded-lg"
-              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(toYoutubeId(youtubeId))}`}
-              title={`Trailer phim ${title}`}
-              loading="lazy"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          ) : (
-            <p className="text-sm text-gray-500 dark:text-gray-400">Phim chưa có trailer.</p>
-          )}
+          <div className="trailer">
+            {youtubeId ? (
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(toYoutubeId(youtubeId))}`}
+                title={`Trailer phim ${title}`}
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            ) : (
+              <p className="muted">Phim chưa có trailer.</p>
+            )}
+          </div>
+
+          <h2>Suất chiếu</h2>
+          {showtimeContent}
         </div>
       </div>
-
-      <section className="mt-8" aria-labelledby="showtimes-heading">
-        <h2 id="showtimes-heading" className="mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">
-          Lịch chiếu
-        </h2>
-        {showtimeContent}
-      </section>
     </article>
   );
 };

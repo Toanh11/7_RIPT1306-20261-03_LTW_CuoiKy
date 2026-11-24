@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFetch } from "../hooks/useFetch";
 import { movieService, showtimeService } from "../services";
 import { roomService } from "../services/roomService";
 import ShowtimeForm from "../components/ShowtimeForm";
+import Modal from "../components/Modal";
 import Spinner from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
 
-const formatDateTime = (value) =>
-  new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+const formatDateTime = (value) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
 const money = (amount) => `${Number(amount).toLocaleString("vi-VN")}₫`;
 
 const AdminShowtimesPage = () => {
@@ -18,9 +18,15 @@ const AdminShowtimesPage = () => {
   const [form, setForm] = useState(null); // null | { showtime: null } (thêm) | { showtime } (sửa giá)
   const [formError, setFormError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirmId, setConfirmId] = useState(null); // suất đang chờ xác nhận hủy
+  const [toCancel, setToCancel] = useState(null); // suất đang chờ xác nhận hủy
   const [notice, setNotice] = useState("");
-  const [actionError, setActionError] = useState("");
+
+  // Thông báo tự tắt sau 2,8 giây (cleanup hủy hẹn giờ khi đổi thông báo hoặc rời trang).
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(""), 2800);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const movies = (moviesQuery.data?.movies ?? []).filter((movie) => movie.isActive !== false);
   const rooms = (roomsQuery.data?.rooms ?? []).filter((room) => room.isActive !== false);
@@ -29,8 +35,6 @@ const AdminShowtimesPage = () => {
   const openForm = (showtime = null) => {
     setForm({ showtime });
     setFormError(null);
-    setNotice("");
-    setActionError("");
   };
 
   const handleSubmit = async (payload) => {
@@ -49,17 +53,15 @@ const AdminShowtimesPage = () => {
     }
   };
 
-  const handleCancelShowtime = async (id) => {
-    setActionError("");
+  const confirmCancel = async () => {
+    const target = toCancel;
+    setToCancel(null);
     try {
-      await showtimeService.cancelShowtime(id);
+      await showtimeService.cancelShowtime(target._id);
       setNotice("Đã hủy suất chiếu");
       showtimesQuery.refetch();
     } catch (err) {
-      setNotice("");
-      setActionError(err.message);
-    } finally {
-      setConfirmId(null);
+      setNotice(err.message);
     }
   };
 
@@ -68,59 +70,50 @@ const AdminShowtimesPage = () => {
     tableContent = <Spinner />;
   } else if (showtimesQuery.error) {
     tableContent = (
-      <div role="alert" className="py-8 text-center">
-        <p className="text-red-600 dark:text-red-400">{showtimesQuery.error.message}</p>
-        <button type="button" onClick={showtimesQuery.refetch} className="mt-3 rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600">
-          Thử lại
-        </button>
+      <div role="alert" className="center">
+        <p className="alert" style={{ display: "inline-block" }}>{showtimesQuery.error.message}</p>
+        <div style={{ marginTop: 12 }}>
+          <button type="button" onClick={showtimesQuery.refetch} className="btn">
+            Thử lại
+          </button>
+        </div>
       </div>
     );
   } else if (showtimes.length === 0) {
-    tableContent = <EmptyState title="Chưa có suất chiếu nào" message="Bấm «Thêm suất chiếu» để tạo suất đầu tiên." />;
+    tableContent = <EmptyState title="Chưa có suất chiếu nào" message="Bấm «Thêm mới» để tạo suất đầu tiên." icon="🎟️" />;
   } else {
     tableContent = (
-      <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="bg-gray-50 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+      <div className="tw">
+        <table>
+          <thead>
             <tr>
-              <th scope="col" className="px-3 py-2">Phim</th>
-              <th scope="col" className="px-3 py-2">Phòng</th>
-              <th scope="col" className="px-3 py-2">Bắt đầu</th>
-              <th scope="col" className="px-3 py-2">Kết thúc</th>
-              <th scope="col" className="px-3 py-2">Giá thường / VIP</th>
-              <th scope="col" className="px-3 py-2">Thao tác</th>
+              <th scope="col">Phim</th>
+              <th scope="col">Phòng</th>
+              <th scope="col">Bắt đầu</th>
+              <th scope="col">Kết thúc</th>
+              <th scope="col">Giá thường / VIP</th>
+              <th scope="col">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="text-gray-900 dark:text-gray-100">
+          <tbody>
             {showtimes.map((showtime) => (
-              <tr key={showtime._id} className="border-t border-gray-200 dark:border-gray-700">
-                <td className="px-3 py-2">{showtime.movieId?.title}</td>
-                <td className="px-3 py-2">{showtime.roomId?.name}</td>
-                <td className="px-3 py-2">{formatDateTime(showtime.startTime)}</td>
-                <td className="px-3 py-2">{formatDateTime(showtime.endTime)}</td>
-                <td className="px-3 py-2">
+              <tr key={showtime._id}>
+                <td>{showtime.movieId?.title}</td>
+                <td>{showtime.roomId?.name}</td>
+                <td>{formatDateTime(showtime.startTime)}</td>
+                <td>{formatDateTime(showtime.endTime)}</td>
+                <td>
                   {money(showtime.priceNormal)} / {money(showtime.priceVip)}
                 </td>
-                <td className="px-3 py-2">
-                  {confirmId === showtime._id ? (
-                    <span className="flex items-center gap-2">
-                      <button type="button" onClick={() => handleCancelShowtime(showtime._id)} className="rounded bg-red-500 px-2 py-1 text-xs text-white hover:bg-red-600">
-                        Xác nhận hủy
-                      </button>
-                      <button type="button" onClick={() => setConfirmId(null)} className="rounded border border-gray-300 px-2 py-1 text-xs dark:border-gray-600">
-                        Quay lại
-                      </button>
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <button type="button" onClick={() => openForm(showtime)} className="rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-800">
-                        Sửa giá
-                      </button>
-                      <button type="button" onClick={() => setConfirmId(showtime._id)} className="rounded border border-red-300 px-2 py-1 text-xs text-red-600 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950">
-                        Hủy suất
-                      </button>
-                    </span>
-                  )}
+                <td>
+                  <div className="actions">
+                    <button type="button" onClick={() => openForm(showtime)} className="btn g sm">
+                      Sửa giá
+                    </button>
+                    <button type="button" onClick={() => setToCancel(showtime)} className="btn danger sm">
+                      Hủy suất
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -131,29 +124,19 @@ const AdminShowtimesPage = () => {
   }
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Quản lý suất chiếu</h1>
-        <button type="button" onClick={() => openForm()} className="rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600">
-          + Thêm suất chiếu
+    <section>
+      <div className="ln" style={{ marginBottom: 16 }}>
+        <h2 style={{ margin: 0 }}>Quản lý suất chiếu</h2>
+        <button type="button" onClick={() => openForm()} className="btn sm">
+          + Thêm mới
         </button>
       </div>
 
-      {notice && (
-        <p role="status" className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700 dark:bg-green-950 dark:text-green-300">
-          {notice}
-        </p>
-      )}
-      {actionError && (
-        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {actionError}
-        </p>
-      )}
+      {tableContent}
 
       {form && (
-        <div className="mb-6">
+        <Modal title={form.showtime ? "Sửa giá suất chiếu" : "Thêm suất chiếu"} wide onClose={() => setForm(null)}>
           <ShowtimeForm
-            key={form.showtime?._id ?? "new"}
             movies={movies}
             rooms={rooms}
             showtime={form.showtime}
@@ -162,10 +145,31 @@ const AdminShowtimesPage = () => {
             onSubmit={handleSubmit}
             onCancel={() => setForm(null)}
           />
-        </div>
+        </Modal>
       )}
 
-      {tableContent}
+      {toCancel && (
+        <Modal title="Xác nhận hủy suất chiếu" onClose={() => setToCancel(null)}>
+          <h2>Xác nhận</h2>
+          <p className="muted">
+            Hủy suất «{toCancel.movieId?.title}» lúc {formatDateTime(toCancel.startTime)}? Hành động không thể hoàn tác.
+          </p>
+          <div className="actions" style={{ justifyContent: "flex-end" }}>
+            <button type="button" onClick={() => setToCancel(null)} className="btn g">
+              Hủy bỏ
+            </button>
+            <button type="button" onClick={confirmCancel} className="btn">
+              Đồng ý
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {notice && (
+        <div className="toast-wrap" role="status">
+          <div className="ts">{notice}</div>
+        </div>
+      )}
     </section>
   );
 };
