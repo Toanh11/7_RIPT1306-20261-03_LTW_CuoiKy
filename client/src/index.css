@@ -63,6 +63,7 @@
 html { min-width: 320px; scroll-behavior: smooth; }
 
 body {
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
@@ -114,8 +115,36 @@ h1, h2, h3, h4, p { margin-top: 0; }
 
 .site-header { position: sticky; z-index: 20; top: 14px; width: calc(100% - 48px); max-width: 1100px; min-height: 58px; margin: 14px auto 0; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); backdrop-filter: blur(30px) saturate(180%); }
 .site-header__inner { width: 100%; min-height: 56px; margin: auto; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 1.13rem; font-weight: 900; letter-spacing: .04em; }
-.brand__mark { display: grid; width: 28px; height: 28px; place-items: center; color: white; border-radius: 9px; background: linear-gradient(145deg,#ff5a66,#c4101c); box-shadow: 0 4px 12px rgba(229,33,46,.5); font-family: inherit; font-size: .68rem; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0px;
+  text-decoration: none;
+}
+
+.brand__logo {
+  display: block;
+  height: 56px;
+  width: auto;
+  margin-left: -10px;
+  margin-right: -8px;
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.brand--footer .brand__logo { 
+  height: 56px; 
+  margin-left: -8px;
+  margin-right: -6px;
+}
+
 .brand__accent { color: var(--accent); }
 .main-nav { display: flex; flex: 1; align-items: center; gap: 4px; }
 .main-nav .theme-toggle { margin-left: auto; }
@@ -132,8 +161,7 @@ h1, h2, h3, h4, p { margin-top: 0; }
 .site-footer { margin-top: 68px; border-top: 1px solid var(--border); background: var(--surface); }
 .site-footer__inner { display: flex; width: min(1180px, calc(100% - 48px)); min-height: 90px; margin: auto; align-items: center; justify-content: space-between; gap: 20px; }
 .site-footer p { margin: 0; color: var(--text-muted); font-size: .82rem; }
-.brand--footer { font-size: .94rem; }
-.brand--footer .brand__mark { width: 29px; height: 29px; font-size: 1rem; }
+
 
 .hero-banner { position: relative; width: min(1100px, calc(100% - 48px)); min-height: 335px; margin: 34px auto 28px; display: flex; overflow: hidden; align-items: center; border: 1px solid var(--border); border-radius: 24px; color: var(--text); background: radial-gradient(ellipse at 82% 55%, rgba(255,92,112,.34), transparent 42%), linear-gradient(115deg, var(--surface) 0%, color-mix(in srgb, var(--surface) 82%, #7c1f32) 100%); box-shadow: var(--shadow); }
 .hero-banner__content { position: relative; z-index: 2; width: 100%; padding: 62px 64px; }
