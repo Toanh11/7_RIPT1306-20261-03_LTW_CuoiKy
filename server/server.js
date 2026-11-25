@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import app from "./app.js";
 import connect from "./src/config/database.js";
 import releaseExpiredHoldsJob from "./src/jobs/releaseExpiredHolds.job.js";
+import http from "http";
+import { initSocket, closeSocket } from "./src/config/socket.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -27,6 +29,9 @@ const shutdown = async (signal) => {
             );
         }
 
+        holdCleanupTask?.stop();
+        closeSocket();
+
         await mongoose.connection.close();
         process.exit(0);
     } catch (error) {
@@ -46,7 +51,10 @@ const startServer = async () => {
 
         await connect();
 
-        server = app.listen(PORT, () => {
+        const origins = (process.env.CLIENT_ORIGIN || "http://localhost:5173").split(",").map((o) => o.trim()).filter(Boolean);
+        server = http.createServer(app);
+        initSocket(server, origins);
+        server.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
         });
 

@@ -9,11 +9,12 @@ const holdSeats = async (req, res, next) => {
             showtimeId,
             seatIds,
         });
-
+        
         return res.status(201).json({
             success: true,
             message: result.message,
             data: result.booking,
+            hold_expires_at: result.hold_expires_at,
         });
     } 
     catch (error) {
