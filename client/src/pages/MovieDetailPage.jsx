@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useParams } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService, showtimeService } from "../services";
 import Spinner from "../components/Spinner";
@@ -32,6 +32,7 @@ const MovieDetailPage = () => {
 
   const movie = movieState.data?.movie;
   const showtimes = showtimeState.data?.showtimes ?? EMPTY_SHOWTIMES;
+  const navigate = useNavigate();
 
   const showtimesByDate = useMemo(() => {
     const groups = new Map();
@@ -105,7 +106,7 @@ const MovieDetailPage = () => {
                       className="showtime-chip"
                       type="button"
                       key={showtime._id}
-                      onClick={() => window.alert(`Đã chọn suất chiếu lúc ${formatTime(showtime.startTime)}. Luồng đặt ghế đang được cập nhật.`)}
+                      onClick={() => navigate(`/showtimes/${showtime._id}/seats`)}
                     >
                       {formatTime(showtime.startTime)}
                     </button>
