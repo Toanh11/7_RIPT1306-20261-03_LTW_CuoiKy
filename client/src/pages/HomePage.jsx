@@ -65,13 +65,13 @@ const HomePage = () => {
     );
   } else if (movies.length === 0) {
     content = hasFilter ? (
-      <EmptyState title="Không tìm thấy phim phù hợp" message="Hãy thử từ khóa hoặc bộ lọc khác.">
+      <EmptyState title="Không tìm thấy phim phù hợp" message="Hãy thử từ khóa hoặc bộ lọc khác">
         <button type="button" onClick={clearFilters} className="btn">
           Xóa bộ lọc
         </button>
       </EmptyState>
     ) : (
-      <EmptyState title="Chưa có phim nào" message="Phim sẽ xuất hiện ở đây khi rạp cập nhật lịch chiếu." />
+      <EmptyState title="Chưa có phim nào" message="Phim sẽ xuất hiện ở đây khi rạp cập nhật lịch chiếu" />
     );
   } else {
     content = (

@@ -1,5 +1,6 @@
+import { useAuth } from "../context/AuthContext";
 import { useMemo } from "react";
-import { Link, useParams, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate} from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService, showtimeService } from "../services";
 import Spinner from "../components/Spinner";
@@ -20,7 +21,7 @@ const EMPTY_SHOWTIMES = [];
 
 const MovieDetailPage = () => {
   const { id } = useParams();
-
+  const { user } = useAuth();
   const movieState = useFetch(
     (config) => movieService.getMovieById(id, config),
     [id]
@@ -95,7 +96,7 @@ const MovieDetailPage = () => {
             <h2>Suất chiếu</h2>
             {showtimeState.loading && <Spinner label="Đang tải suất chiếu..." />}
             {!showtimeState.loading && showtimesByDate.length === 0 && (
-              <div className="inline-hint">Chưa có suất chiếu. Hãy quay lại sau.</div>
+              <div className="inline-hint">Chưa có suất chiếu. Hãy quay lại sau</div>
             )}
             {showtimesByDate.map((group) => (
               <div className="showtime-group" key={group.date.toISOString()}>

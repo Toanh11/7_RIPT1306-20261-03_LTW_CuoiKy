@@ -1,20 +1,21 @@
 import { NavLink, Outlet } from "react-router-dom";
 
 const adminLinks = [
-  { to: "/admin/movies", label: "Phim", icon: "▣" },
-  { to: "/admin/rooms", label: "Phòng chiếu", icon: "▦" },
-  { to: "/admin/showtimes", label: "Suất chiếu", icon: "◷" },
-  { to: "/admin/combos", label: "Combo", icon: "▤", disabled: true },
-  { to: "/admin/vouchers", label: "Mã giảm giá", icon: "%" },
-  { to: "/admin/check-in", label: "Check-in vé", icon: "▧", disabled: true },
-  { to: "/admin/stats", label: "Thống kê", icon: "▥", disabled: true },
+  { to: "/admin/stats", label: "Thống kê", icon: "" },
+  { to: "/admin/movies", label: "Phim", icon: "" },
+  { to: "/admin/rooms", label: "Phòng chiếu", icon: "" },
+  { to: "/admin/showtimes", label: "Suất chiếu", icon: "" },
+  { to: "/admin/combos", label: "Combo", icon: "", disabled: true },
+  { to: "/admin/vouchers", label: "Mã giảm giá", icon: "" },
+  { to: "/admin/check-in", label: "Check-in vé", icon: "", disabled: true },
+  
 ];
 
 const AdminLayout = () => (
   <div className="admin-layout">
     <aside className="admin-sidebar">
       <div className="admin-sidebar__heading">
-        <span className="eyebrow">REDCINE</span>
+        <span className="eyebrow">ANT Cinema</span>
         <h1>Quản trị</h1>
       </div>
       <nav className="admin-nav" aria-label="Điều hướng quản trị">

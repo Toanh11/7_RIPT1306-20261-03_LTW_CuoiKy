@@ -11,6 +11,7 @@ const LoginPage = () => {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  
   if (user) return <Navigate to={user.role === "admin" ? "/admin" : "/"} replace />;
 
   const handleSubmit = async (event) => {
@@ -19,8 +20,9 @@ const LoginPage = () => {
     setLoading(true);
     try {
       const result = await login(form);
-      const destination = location.state?.from?.pathname
-        || (result.user.role === "admin" ? "/admin" : "/");
+      const destination = result.user.role === "admin"
+      ? "/admin"
+      : location.state?.from?.pathname || "/";
       navigate(destination, { replace: true });
     } catch (requestError) {
       setError(requestError.message || "Đăng nhập không thành công");
