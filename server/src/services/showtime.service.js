@@ -141,6 +141,7 @@ const releaseExpiredHolds = async () => {
 
 const listShowtimes = async ({ movieId, roomId, date, includePast = false } = {}) => {
     const filter = { status: "scheduled" };
+    const now = new Date();
     // trang quản trị xem cả suất đã qua
     if (!includePast) filter.startTime = { $gte: new Date() };
     if (movieId) filter.movieId = movieId;

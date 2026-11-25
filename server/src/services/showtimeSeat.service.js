@@ -3,6 +3,7 @@ import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
 import BookingRepository from "../repositories/booking.repository.js";
 import AppError from "../utils/AppError.js";
 import { SEAT_HOLD_DURATION_MS, HOLD_GRACE_MS } from "../config/booking.js";
+import { emitSeatRefs } from "../config/socket.js";
 
 const rowLabel = (row) => {
     let value = row;
@@ -117,8 +118,10 @@ const createSeatsForShowtime = async ({ showtime, room, session }) => {
 // 4. Dọn ghế và booking hết hạn (cho cron job)
 const releaseExpiredHolds = async () => {
     const cutoff = new Date(Date.now() - SEAT_HOLD_DURATION_MS - HOLD_GRACE_MS);
-    const seatResult = await ShowtimeSeatRepository.releaseExpiredSeats();
+    const seatResult = await ShowtimeSeatRepository.releaseExpiredSeatsWithRefs();
     const bookingResult = await BookingRepository.cancelExpiredPendingBookings(cutoff);
+
+    emitSeatRefs(seatResult.refs, "AVAILABLE");
 
     return {
         releasedSeats: seatResult.modifiedCount,

@@ -21,7 +21,10 @@ const errorHandler = (err, req, res, next) => {
         if (process.env.NODE_ENV === "production") message = "Lỗi server nội bộ";
     }
 
-    res.status(status).json({ success: false, message });
+    const body = { success: false, message };
+    // giữ danh sách ghế bị trùng để FE hiển thị rõ ghế nào
+    if (status === 409 && Array.isArray(err.conflictSeats)) body.conflictSeats = err.conflictSeats;
+    res.status(status).json(body);
 };
 
 export default errorHandler;

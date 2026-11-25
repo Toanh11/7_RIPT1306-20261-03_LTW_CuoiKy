@@ -176,6 +176,36 @@ const releaseBookedSeat = async ({ showtimeSeatId, bookingId, session }) => {
     );
 };
 
+// Ghế trong danh sách mà KHÔNG thuộc booking này (tức người khác đã lấy)
+const findConflictSeats = async ({ showtimeId, seatIds, bookingId, session }) => {
+    return showtimeSeat
+        .find({ showtimeId, seatId: { $in: seatIds }, bookingId: { $ne: bookingId } })
+        .select("seatId seatNumber")
+        .session(session)
+        .lean();
+};
+
+// Dùng để emit realtime khi hủy booking
+const findSeatRefsByBooking = async (bookingId, session) => {
+    return showtimeSeat.find({ bookingId }).select("seatId showtimeId").session(session).lean();
+};
+
+// Như releaseExpiredSeats nhưng trả về danh sách ghế đã nhả để emit
+const releaseExpiredSeatsWithRefs = async () => {
+    const now = new Date();
+    const expired = await showtimeSeat
+        .find({ status: "LOCKED", lockedUntil: { $lte: now } })
+        .select("_id seatId showtimeId")
+        .lean();
+    if (expired.length === 0) return { modifiedCount: 0, refs: [] };
+
+    const result = await showtimeSeat.updateMany(
+        { _id: { $in: expired.map((s) => s._id) }, status: "LOCKED", lockedUntil: { $lte: now } },
+        { $set: { status: "AVAILABLE", lockedBy: null, lockedUntil: null, bookingId: null } }
+    );
+    return { modifiedCount: result.modifiedCount, refs: expired };
+};
+
 export default {
     findSeatsForHold,
     findSeatsByShowtime,
@@ -192,4 +222,7 @@ export default {
     releaseBookedSeats,
     releaseExpiredSeats,
     releaseBookedSeat,
+    findConflictSeats,
+    findSeatRefsByBooking,
+    releaseExpiredSeatsWithRefs,
 };
