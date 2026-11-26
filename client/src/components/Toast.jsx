@@ -26,7 +26,11 @@ export const ToastProvider = ({ children }) => {
     const id = ++toastId;
     setToasts((current) => [...current, { id, message, type }]);
   }, []);
-  const value = useMemo(() => ({ showToast }), [showToast]);
+  const showError = useCallback(
+  (error, fallback = "Có lỗi xảy ra, vui lòng thử lại") => showToast(error?.message ?? fallback, "error"),
+  [showToast]
+  );
+  const value = useMemo(() => ({ showToast, showError }), [showToast, showError]);
 
   return (
     <ToastContext.Provider value={value}>

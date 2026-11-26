@@ -6,7 +6,7 @@ import MovieGrid from "../components/MovieGrid";
 import SearchBar from "../components/SearchBar";
 import FilterBar from "../components/FilterBar";
 import Pagination from "../components/Pagination";
-import Spinner from "../components/Spinner";
+import AsyncContent from "../components/AsyncContent";
 import EmptyState from "../components/EmptyState";
 
 const TABS = [
@@ -49,38 +49,32 @@ const HomePage = () => {
   const movies = data?.movies ?? [];
   const hasFilter = Boolean(search || genre || date);
 
-  let content;
-  if (loading) {
-    content = <Spinner />;
-  } else if (error) {
-    content = (
-      <div role="alert" className="center">
-        <p className="alert" style={{ display: "inline-block" }}>{error.message}</p>
-        <div style={{ marginTop: 12 }}>
-          <button type="button" onClick={refetch} className="btn">
-            Thử lại
+const content = (
+  <AsyncContent
+    loading={loading}
+    error={error}
+    onRetry={refetch}
+    isEmpty={movies.length === 0}
+    empty={
+      hasFilter ? (
+        <EmptyState title="Không tìm thấy phim phù hợp" description="Hãy thử từ khóa hoặc bộ lọc khác.">
+          <button type="button" onClick={clearFilters} className="btn">
+            Xóa bộ lọc
           </button>
-        </div>
-      </div>
-    );
-  } else if (movies.length === 0) {
-    content = hasFilter ? (
-      <EmptyState title="Không tìm thấy phim phù hợp" message="Hãy thử từ khóa hoặc bộ lọc khác">
-        <button type="button" onClick={clearFilters} className="btn">
-          Xóa bộ lọc
-        </button>
-      </EmptyState>
-    ) : (
-      <EmptyState title="Chưa có phim nào" message="Phim sẽ xuất hiện ở đây khi rạp cập nhật lịch chiếu" />
-    );
-  } else {
-    content = (
-      <>
-        <MovieGrid movies={movies} />
-        <Pagination page={page} totalPages={data?.totalPages ?? 1} onPageChange={(p) => updateParams({ page: String(p) }, { keepPage: true })} />
-      </>
-    );
-  }
+        </EmptyState>
+      ) : (
+        <EmptyState title="Chưa có phim nào" description="Phim sẽ xuất hiện ở đây khi rạp cập nhật lịch chiếu." />
+      )
+    }
+  >
+    <MovieGrid movies={movies} />
+    <Pagination
+      page={page}
+      totalPages={data?.totalPages ?? 1}
+      onPageChange={(p) => updateParams({ page: String(p) }, { keepPage: true })}
+    />
+  </AsyncContent>
+);
 
   return (
     <>
