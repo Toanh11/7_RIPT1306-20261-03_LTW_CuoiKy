@@ -6,7 +6,8 @@ import StatCard from "../components/StatCard";
 import StatPanel from "../components/StatPanel";
 import AreaChart from "../components/AreaChart";
 import BarChart from "../components/BarChart";
-import Spinner from "../components/Spinner";
+import EmptyState from "../components/EmptyState";
+import AsyncContent from "../components/AsyncContent";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const todayVN = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -80,25 +81,19 @@ const AdminStatsPage = () => {
   );
   const detailRows = useMemo(() => [...series].reverse().filter((row) => row.revenue > 0 || row.bookingCount > 0), [series]);
 
-  let content;
-  if (current.loading) {
-    content = <Spinner label="Đang tải thống kê..." />;
-  } else if (current.error) {
-    content = (
-      <div role="alert" className="center">
-        <p className="alert" style={{ display: "inline-block" }}>{current.error.message}</p>
-        <div style={{ marginTop: 12 }}>
-          <button type="button" onClick={current.refetch} className="btn">
-            Thử lại
-          </button>
-        </div>
-      </div>
-    );
-  } else {
-    const total = stats.total;
-    const prev = previous.data?.total;
-    content = (
-      <>
+  const content = (
+    <AsyncContent
+      loading={current.loading}
+      error={current.error}
+      onRetry={current.refetch}
+      isEmpty={!stats}
+      empty={<EmptyState title="Chưa có dữ liệu thống kê" description="Hãy thử chọn khoảng thời gian khác." />}
+    >
+      {() => {
+        const total = stats.total;
+        const prev = previous.data?.total;
+        return (
+          <>
         <div className="kpis">
           <StatCard label="Tổng doanh thu" value={money(total.revenue)} delta={prev ? delta(total.revenue, prev.revenue) : null} />
           <StatCard label="Vé bán ra" value={total.ticketCount.toLocaleString("vi-VN")} delta={prev ? delta(total.ticketCount, prev.ticketCount) : null} />
@@ -189,9 +184,11 @@ const AdminStatsPage = () => {
             )}
           </StatPanel>
         </div>
-      </>
-    );
-  }
+        </>
+      );
+    }}
+  </AsyncContent>
+);
 
   return (
     <section>

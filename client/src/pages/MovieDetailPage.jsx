@@ -1,10 +1,9 @@
-import { useAuth } from "../context/AuthContext";
 import { useMemo } from "react";
 import { Link, useParams, useNavigate} from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService, showtimeService } from "../services";
-import Spinner from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
+import AsyncContent from "../components/AsyncContent";
 
 const formatTime = (value) => new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit",
@@ -21,7 +20,7 @@ const EMPTY_SHOWTIMES = [];
 
 const MovieDetailPage = () => {
   const { id } = useParams();
-  const { user } = useAuth();
+
   const movieState = useFetch(
     (config) => movieService.getMovieById(id, config),
     [id]
@@ -46,17 +45,22 @@ const MovieDetailPage = () => {
     return [...groups.values()];
   }, [showtimes]);
 
-  if (movieState.loading) return <Spinner className="page-container" label="Đang tải phim..." />;
-  if (movieState.error) {
-    return (
-      <section className="page-container section-block">
-        <EmptyState title="Không thể tải phim" description={movieState.error.message}>
-          <Link className="button button--primary" to="/">Về trang chủ</Link>
-        </EmptyState>
-      </section>
+  if (movieState.loading || movieState.error || !movie) {
+  return (
+    <section className="page-container section-block">
+      <AsyncContent
+        loading={movieState.loading}
+        error={movieState.error}
+        onRetry={movieState.refetch}
+        isEmpty={!movie}
+        empty={<EmptyState title="Không tìm thấy phim" description="Phim có thể đã bị gỡ khỏi hệ thống." />}
+      />
+      {!movieState.loading && (
+        <Link className="button button--primary" to="/">Về trang chủ</Link>
+      )}
+    </section>
     );
   }
-  if (!movie) return null;
 
   return (
     <section className="page-container section-block movie-detail">
@@ -94,27 +98,31 @@ const MovieDetailPage = () => {
 
           <div className="movie-showtimes">
             <h2>Suất chiếu</h2>
-            {showtimeState.loading && <Spinner label="Đang tải suất chiếu..." />}
-            {!showtimeState.loading && showtimesByDate.length === 0 && (
-              <div className="inline-hint">Chưa có suất chiếu. Hãy quay lại sau</div>
-            )}
-            {showtimesByDate.map((group) => (
-              <div className="showtime-group" key={group.date.toISOString()}>
-                <strong>{formatDate(group.date)}</strong>
-                <div className="showtime-chips">
-                  {group.showtimes.map((showtime) => (
-                    <button
-                      className="showtime-chip"
-                      type="button"
-                      key={showtime._id}
-                      onClick={() => navigate(`/showtimes/${showtime._id}/seats`)}
-                    >
-                      {formatTime(showtime.startTime)}
-                    </button>
-                  ))}
+            <AsyncContent
+              loading={showtimeState.loading}
+              error={showtimeState.error}
+              onRetry={showtimeState.refetch}
+              isEmpty={showtimesByDate.length === 0}
+              empty={<div className="inline-hint">Chưa có suất chiếu. Hãy quay lại sau</div>}
+            >
+              {showtimesByDate.map((group) => (
+                <div className="showtime-group" key={group.date.toISOString()}>
+                  <strong>{formatDate(group.date)}</strong>
+                  <div className="showtime-chips">
+                    {group.showtimes.map((showtime) => (
+                      <button
+                        className="showtime-chip"
+                        type="button"
+                        key={showtime._id}
+                        onClick={() => navigate(`/showtimes/${showtime._id}/seats`)}
+                      >
+                        {formatTime(showtime.startTime)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </AsyncContent>
           </div>
         </div>
       </div>

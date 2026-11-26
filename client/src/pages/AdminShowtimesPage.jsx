@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useFetch } from "../hooks/useFetch";
 import { movieService, showtimeService } from "../services";
 import { roomService } from "../services/roomService";
 import ShowtimeForm from "../components/ShowtimeForm";
 import Modal from "../components/Modal";
-import Spinner from "../components/Spinner";
 import EmptyState from "../components/EmptyState";
+import AsyncContent from "../components/AsyncContent";
+
+import { useToast } from "../components/Toast";
 
 const formatDateTime = (value) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
 const money = (amount) => `${Number(amount).toLocaleString("vi-VN")}₫`;
@@ -14,19 +16,18 @@ const AdminShowtimesPage = () => {
   const showtimesQuery = useFetch((config) => showtimeService.getShowtimes({}, config), []);
   const moviesQuery = useFetch((config) => movieService.getMovies({ limit: 100 }, config), []);
   const roomsQuery = useFetch((config) => roomService.getRooms({ limit: 100 }, config), []);
+  const lookupError = moviesQuery.error || roomsQuery.error;
+  const lookupLoading = moviesQuery.loading || roomsQuery.loading;
+  const retryLookups = () => {
+    moviesQuery.refetch();
+    roomsQuery.refetch();
+  };
 
   const [form, setForm] = useState(null); // null | { showtime: null } (thêm) | { showtime } (sửa giá)
   const [formError, setFormError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [toCancel, setToCancel] = useState(null); // suất đang chờ xác nhận hủy
-  const [notice, setNotice] = useState("");
-
-  // Thông báo tự tắt sau 2,8 giây (cleanup hủy hẹn giờ khi đổi thông báo hoặc rời trang).
-  useEffect(() => {
-    if (!notice) return undefined;
-    const timer = setTimeout(() => setNotice(""), 2800);
-    return () => clearTimeout(timer);
-  }, [notice]);
+  const { showToast, showError } = useToast();
 
   const movies = (moviesQuery.data?.movies ?? []).filter((movie) => movie.isActive !== false);
   const rooms = (roomsQuery.data?.rooms ?? []).filter((room) => room.isActive !== false);
@@ -43,7 +44,7 @@ const AdminShowtimesPage = () => {
     try {
       if (form.showtime) await showtimeService.updateShowtime(form.showtime._id, payload);
       else await showtimeService.createShowtime(payload);
-      setNotice(form.showtime ? "Đã cập nhật giá suất chiếu" : "Đã tạo suất chiếu");
+      showToast(form.showtime ? "Đã cập nhật giá suất chiếu" : "Đã tạo suất chiếu");
       setForm(null);
       showtimesQuery.refetch();
     } catch (err) {
@@ -58,32 +59,22 @@ const AdminShowtimesPage = () => {
     setToCancel(null);
     try {
       await showtimeService.cancelShowtime(target._id);
-      setNotice("Đã hủy suất chiếu");
+      showToast("Đã hủy suất chiếu");
       showtimesQuery.refetch();
     } catch (err) {
-      setNotice(err.message);
+      showError(err);
     }
-  };
+};
 
-  let tableContent;
-  if (showtimesQuery.loading) {
-    tableContent = <Spinner />;
-  } else if (showtimesQuery.error) {
-    tableContent = (
-      <div role="alert" className="center">
-        <p className="alert" style={{ display: "inline-block" }}>{showtimesQuery.error.message}</p>
-        <div style={{ marginTop: 12 }}>
-          <button type="button" onClick={showtimesQuery.refetch} className="btn">
-            Thử lại
-          </button>
-        </div>
-      </div>
-    );
-  } else if (showtimes.length === 0) {
-    tableContent = <EmptyState title="Chưa có suất chiếu nào" message="Bấm «Thêm mới» để tạo suất đầu tiên." icon="🎟️" />;
-  } else {
-    tableContent = (
-      <div className="tw">
+  const tableContent = (
+  <AsyncContent
+    loading={showtimesQuery.loading}
+    error={showtimesQuery.error}
+    onRetry={showtimesQuery.refetch}
+    isEmpty={showtimes.length === 0}
+    empty={<EmptyState title="Chưa có suất chiếu nào" description="Bấm «Thêm suất chiếu» để tạo suất đầu tiên." />}
+  >
+    <div className="tw">
         <table>
           <thead>
             <tr>
@@ -120,20 +111,25 @@ const AdminShowtimesPage = () => {
           </tbody>
         </table>
       </div>
-    );
-  }
+  </AsyncContent>
+);
 
   return (
     <section>
       <div className="ln" style={{ marginBottom: 16 }}>
         <h2 style={{ margin: 0 }}>Quản lý suất chiếu</h2>
-        <button type="button" onClick={() => openForm()} className="btn sm">
+        <button type="button" onClick={() => openForm()} className="btn sm" disabled={!!lookupError || lookupLoading}>
           + Thêm mới
         </button>
       </div>
 
       {tableContent}
-
+      {lookupError && (
+        <p role="alert" className="alert">
+          Không tải được danh sách phim/phòng.{" "}
+          <button type="button" className="btn sm" onClick={retryLookups}>Thử lại</button>
+        </p>
+      )}
       {form && (
         <Modal title={form.showtime ? "Sửa giá suất chiếu" : "Thêm suất chiếu"} wide onClose={() => setForm(null)}>
           <ShowtimeForm
@@ -163,12 +159,6 @@ const AdminShowtimesPage = () => {
             </button>
           </div>
         </Modal>
-      )}
-
-      {notice && (
-        <div className="toast-wrap" role="status">
-          <div className="ts">{notice}</div>
-        </div>
       )}
     </section>
   );
