@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchSeatMap } from "../services/bookingService";
 import { getSocket } from "../services/socket";
 
+
 export default function useSeatMap(showtimeId) {
     const [seats, setSeats] = useState([]);
     const [loading, setLoading] = useState(true);
