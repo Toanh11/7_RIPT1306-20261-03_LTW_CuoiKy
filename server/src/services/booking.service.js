@@ -428,7 +428,7 @@ const confirmBooking = async ({ bookingId, userId, recipient }) => {
                 },
                 session
             );
-            
+
             if (updated.modifiedCount !== 1) {
                 throw new AppError("Không thể xác nhận booking", 409);
             }
@@ -613,6 +613,19 @@ const getMyTickets = async ({ userId, page = 1, limit = 100 }) => {
     };
 };
 
+const getBooking = async ({ bookingId, userId }) => {
+    if (!mongoose.isValidObjectId(bookingId)) {
+        throw new AppError("Booking không hợp lệ", 400);
+    }
+    const booking = await BookingRepository.findBookingForUser({ bookingId, userId });
+    if (!booking) throw new AppError("Không tìm thấy booking", 404);
+
+    return {
+        booking,
+        hold_expires_at: new Date(booking.createdAt.getTime() + SEAT_HOLD_DURATION_MS),
+    };
+};
+
 const isHoldable = (seat, now) =>
     seat.status === "AVAILABLE" || (seat.status === "LOCKED" && seat.lockedUntil <= now);
 
@@ -631,6 +644,7 @@ const BookingService = {
     confirmBooking,
     cancelBooking,
     getMyTickets,
+    getBooking,
 };
 
 export default BookingService;

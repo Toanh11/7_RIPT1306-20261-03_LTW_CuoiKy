@@ -11,6 +11,7 @@ router.use(verifyToken, bookingLimiter, requireCustomer);
 
 router.get("/my-tickets", BookingController.getMyTickets);
 router.delete("/my-tickets/:id", BookingController.cancelMyTickets);
+router.get("/:bookingId", BookingController.getBooking);
 router.post("/hold", seatHoldLimiter, BookingController.holdSeats);
 router.get("/:bookingId/seats", BookingController.getBookingSeats);
 router.put("/:bookingId/combos", BookingController.setCombos);

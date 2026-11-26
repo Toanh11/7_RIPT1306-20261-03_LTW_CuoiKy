@@ -48,6 +48,23 @@ const confirmBooking = async (req, res, next) => {
     }
 };
 
+const getBooking = async (req, res, next) => {
+    try {
+        const result = await BookingService.getBooking({
+            bookingId: req.params.bookingId,
+            userId: req.user._id,
+        });
+        return res.status(200).json({
+            success: true,
+            data: result.booking,
+            hold_expires_at: result.hold_expires_at,
+        });
+    } 
+    catch (error) {
+        next(error);
+    }
+};
+
 const cancelBooking = async (req, res, next) => {
     try {
         const result = await BookingService.cancelBooking({
@@ -128,6 +145,7 @@ const removeVoucher = async (req, res, next) => {
 const BookingController = {
     holdSeats,
     getBookingSeats,
+    getBooking,
     setCombos,
     applyVoucher,
     removeVoucher,

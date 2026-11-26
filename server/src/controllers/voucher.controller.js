@@ -96,3 +96,22 @@ export const validateCoupon = async (req, res) => {
     },
   });
 };
+
+// Voucher còn dùng được với user hiện tại (còn hạn, còn lượt, chưa dùng)
+export const listAvailableCoupons = async (req, res) => {
+  const now = new Date();
+  const [vouchers, used] = await Promise.all([
+    Voucher.find({
+      isActive: true,
+      startDate: { $lte: now },
+      endDate: { $gt: now },
+      $expr: { $lt: ["$usedCount", "$usageLimit"] },
+    })
+      .select("code description discountType discountValue minOrderAmount maxDiscountAmount endDate")
+      .sort({ minOrderAmount: 1 })
+      .lean(),
+    VoucherUsage.find({ userId: req.user._id }).select("voucherId").lean(),
+  ]);
+  const usedIds = new Set(used.map((u) => String(u.voucherId)));
+  return res.status(200).json({ vouchers: vouchers.filter((v) => !usedIds.has(String(v._id))) });
+};
