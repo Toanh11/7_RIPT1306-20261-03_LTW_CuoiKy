@@ -13,13 +13,14 @@ const findByIdWithDetails = async (showtimeId) => {
     .populate("roomId", "name rows seatsPerRow vipRows");
 };
 
-const findOpenById = async (showtimeId) => {
-  return Showtime.findOne({
+const findOpenById = (showtimeId, session) =>
+  Showtime.findOne({
     _id: showtimeId,
     status: "scheduled",
     startTime: { $gt: new Date() },
-  }).select("_id");
-};
+  })
+    .select("_id")
+    .session(session);
 
 const findById = async (showtimeId, session) => {
   return Showtime.findById(showtimeId).session(session);

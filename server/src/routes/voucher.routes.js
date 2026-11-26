@@ -5,6 +5,7 @@ import {
   listCoupons,
   updateCoupon,
   validateCoupon,
+  listAvailableCoupons,
 } from "../controllers/voucher.controller.js";
 import { requireRole, verifyToken } from "../middlewares/auth.js";
 

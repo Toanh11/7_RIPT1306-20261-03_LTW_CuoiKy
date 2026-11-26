@@ -18,7 +18,7 @@ const createLimiter = ({ windowMs, limit, message, keyGenerator = ipKey }) =>
 // Theo IP: chạy trước xác thực
 const globalLimiter = createLimiter({
     windowMs: 15 * 60 * 1000,
-    limit: 300,
+    limit: 1000,
     message: "Bạn gửi quá nhiều request. Vui lòng thử lại sau.",
 });
 

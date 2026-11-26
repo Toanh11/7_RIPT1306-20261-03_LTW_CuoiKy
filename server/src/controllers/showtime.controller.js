@@ -1,4 +1,5 @@
 import ShowtimeService from "../services/showtime.service.js";
+import ShowtimeSeatService from "../services/showtimeSeat.service.js";
 import { updateShowtime as updateShowtimeService, ShowtimeEditError } from "../services/showtimeEdit.service.js";
 
 const listShowtimes = async (req, res, next) => {
@@ -22,7 +23,7 @@ const getShowtime = async (req, res, next) => {
 
 const getSeatMap = async (req, res, next) => {
   try {
-    const data = await ShowtimeService.getSeatMap({
+    const data = await ShowtimeSeatService.getSeatMap({
       showtimeId: req.params.id,
       userId: req.user?._id,
     });

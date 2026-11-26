@@ -29,7 +29,6 @@ const ticketSchema = new mongoose.Schema({
   usedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },       // admin đã soát vé
   checkInMethod: { type: String, enum: ["qr", "code"], default: null },                // soát bằng QR hay nhập mã
   cancelledAt: { type: Date, default: null },
-  cancelledAt: { type: Date, default: null },
 }, { timestamps: true });
 
 // Một ghế chỉ có một vé trong một booking

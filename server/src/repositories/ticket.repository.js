@@ -81,11 +81,19 @@ const countActiveByBooking = async (bookingId, session) => {
     }).session(session);
 };
 
+// Số vé đã soát của booking (đã vào rạp thì không được hủy cả đơn)
+const countUsedByBooking = async (bookingId, session) => {
+    return Ticket.countDocuments({ bookingId, status: "used" }).session(session);
+};
+
 const listForUser = async ({ userId, page, limit }) => {
     const filter = { userId };
     const [tickets, total] = await Promise.all([
         Ticket.find(filter)
-            .populate({ path: "bookingId", select: "status totalAmount discountAmount voucherCode combos" })
+            .populate({
+                path: "bookingId",
+                select: "status totalAmount discountAmount voucherCode combos customerName customerContact",
+            })
             .populate(showtimePopulate)
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit)
@@ -107,5 +115,6 @@ export default {
     findForCancel,
     cancelValidById,
     countActiveByBooking,
+    countUsedByBooking,
     listForUser,
 };

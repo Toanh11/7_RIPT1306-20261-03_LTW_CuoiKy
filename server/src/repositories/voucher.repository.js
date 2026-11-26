@@ -1,48 +1,57 @@
 import Voucher from "../models/voucher.model.js";
-import VoucherUsage from "../models/voucherUsage.model.js";
 
-const findByCode = async (code, session) => {
-    return Voucher.findOne({ code: code.toUpperCase().trim() }).session(session);
-};
+const AVAILABLE_FIELDS =
+    "code description discountType discountValue minOrderAmount maxDiscountAmount endDate";
 
-const findById = async (id, session) => {
-    return Voucher.findById(id).session(session);
-};
+const findAll = () => Voucher.find().sort({ createdAt: -1 }).lean();
+
+const findAvailable = (now) =>
+    Voucher.find({
+        isActive: true,
+        startDate: { $lte: now },
+        endDate: { $gte: now },
+        $expr: { $lt: ["$usedCount", "$usageLimit"] },
+    })
+        .select(AVAILABLE_FIELDS)
+        .sort({ minOrderAmount: 1 })
+        .lean();
+
+const findByCode = (code, session) =>
+    Voucher.findOne({ code: code.toUpperCase().trim() }).session(session);
+
+const findById = (id, session) => Voucher.findById(id).session(session);
+
+const create = (data) => Voucher.create(data);
+
+const save = (voucher) => voucher.save();
+
+const deactivateById = (id) =>
+    Voucher.findByIdAndUpdate(id, { isActive: false }, { new: true });
 
 // Tăng usedCount nguyên tử, chỉ thành công khi còn lượt
-const incrementUsage = async (voucherId, session) => {
-    return Voucher.findOneAndUpdate(
+const incrementUsage = (voucherId, session) =>
+    Voucher.findOneAndUpdate(
         { _id: voucherId, $expr: { $lt: ["$usedCount", "$usageLimit"] } },
         { $inc: { usedCount: 1 } },
         { new: true, session }
     );
-};
 
-const hasUserUsed = async ({ voucherId, userId, session }) => {
-    return VoucherUsage.exists({ voucherId, userId }).session(session);
-};
-
-const createUsage = async ({ voucherId, userId, bookingId, session }) => {
-    const [usage] = await VoucherUsage.create([{ voucherId, userId, bookingId }], { session });
-    return usage;
-};
 // Hoàn lượt dùng (khi hủy); không cho usedCount xuống dưới 0
-const decrementUsage = async (voucherId, count, session) => {
-    return Voucher.updateOne(
+const decrementUsage = (voucherId, count, session) =>
+    Voucher.updateOne(
         { _id: voucherId, usedCount: { $gte: count } },
         { $inc: { usedCount: -count } },
         { session }
     );
-};
-
-const deleteUsageByBooking = (bookingId, session) => VoucherUsage.deleteOne({ bookingId }, { session });
 
 export default {
+    findAll,
+    findAvailable,
     findByCode,
     findById,
+    create,
+    save,
+    deactivateById,
     incrementUsage,
-    hasUserUsed,
-    createUsage,
-    deleteUsageByBooking,
     decrementUsage,
 };

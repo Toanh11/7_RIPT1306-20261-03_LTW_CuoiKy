@@ -5,14 +5,6 @@ const createBooking = async (data, session) => {
     return created;
 };
 
-const findPendingBooking = async ({ bookingId, userId, session }) => {
-    return Booking.findOne({
-        _id: bookingId,
-        userId,
-        status: "PENDING",
-    }).session(session);
-};
-
 const findBookingForUser = ({ bookingId, userId, session }) => {
     return Booking.findOne({ _id: bookingId, userId }).session(session);
 };
@@ -24,6 +16,18 @@ const countActivePending = async ({ userId, since, session }) => {
         status: "PENDING",
         createdAt: { $gt: since },
     }).session(session);
+};
+
+// Các booking PENDING còn đang giữ ghế của user ở một suất chiếu
+const findActivePendingByUserAndShowtime = async ({ userId, showtimeId, since, session }) => {
+    return Booking.find({
+        userId,
+        showtimeId,
+        status: "PENDING",
+        createdAt: { $gt: since },
+    })
+        .select("_id")
+        .session(session);
 };
 
 // Cập nhật combo / voucher / tổng tiền của booking PENDING
@@ -89,9 +93,9 @@ const cancelManyByIds = async (bookingIds, session) => {
 
 const BookingRepository = {
     createBooking,
-    findPendingBooking,
     findBookingForUser,
     countActivePending,
+    findActivePendingByUserAndShowtime,
     updatePricing,
     confirmBooking,
     cancelPendingBooking,

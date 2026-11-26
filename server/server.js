@@ -22,6 +22,7 @@ const shutdown = async (signal) => {
 
     try {
         holdCleanupTask?.stop();
+        closeSocket(); // ngắt websocket TRƯỚC, nếu không server.close() không bao giờ xong
 
         if (server) {
             await new Promise((resolve, reject) =>
@@ -29,12 +30,10 @@ const shutdown = async (signal) => {
             );
         }
 
-        holdCleanupTask?.stop();
-        closeSocket();
-
         await mongoose.connection.close();
         process.exit(0);
-    } catch (error) {
+    } 
+    catch (error) {
         console.error("Error during shutdown:", error);
         process.exit(1);
     }
