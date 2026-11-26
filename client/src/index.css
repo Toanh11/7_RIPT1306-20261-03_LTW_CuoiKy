@@ -523,3 +523,11 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
 .mini-table thead th{position:sticky;top:0;background:var(--sheet);color:var(--mu);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
 .admin-layout > * { min-width: 0; }
 .admin-nav { max-width: 100%; overflow-x: auto; }
+
+.checkin-result{margin-top:20px;padding:16px;border:1px solid var(--danger);border-radius:12px}
+.checkin-result[data-valid="true"]{border-color:#2e9e5b}
+.checkin-result__title{margin:0 0 12px}
+.checkin-result__list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0 0 16px}
+.checkin-result__list dt{color:var(--muted,#9aa0a6)}
+.checkin-result__list dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:480px){.checkin-result__list{grid-template-columns:minmax(0,1fr)}}

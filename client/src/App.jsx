@@ -22,7 +22,7 @@ import BookingPage from "./pages/BookingPage";
 import AdminStatsPage from "./pages/AdminStatsPage";
 import { useAuth } from "./context/AuthContext";
 import AdminCombosPage from "./pages/AdminCombosPage";
-
+import AdminCheckInPage from "./pages/AdminCheckInPage";
 
 
 const NotFoundPage = () => (
@@ -71,6 +71,7 @@ const App = () => (
         <Route path="rooms/new" element={<RoomFormPage />} />
         <Route path="rooms/:id/edit" element={<RoomFormPage />} />
         <Route path="combos" element={<AdminCombosPage />} />
+        <Route path="check-in" element={<AdminCheckInPage />} />
         <Route path="showtimes" element={<AdminShowtimesPage />} />
         <Route path="stats" element={<AdminStatsPage />} />
         <Route path="vouchers" element={<VoucherListPage />} />
