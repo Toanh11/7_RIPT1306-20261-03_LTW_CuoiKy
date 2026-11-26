@@ -9,9 +9,8 @@ const assertValidId = (id) => {
     if (!mongoose.isObjectIdOrHexString(id)) throw new AppError("Mã combo không hợp lệ", 400);
 };
 
-// Admin thấy cả combo đã ẩn, khách chỉ thấy combo đang bán
-const listCombos = ({ isAdmin = false } = {}) =>
-    ComboRepository.findAll({ includeInactive: isAdmin });
+const listCombos = ({ includeInactive = false } = {}) =>
+    ComboRepository.findAll({ includeInactive });
 
 const createCombo = (payload) =>
     ComboRepository.create(pickFields(payload, EDITABLE_FIELDS));
