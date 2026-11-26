@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 import AdminLayout from "./layouts/AdminLayout";
 import MainLayout from "./layouts/MainLayout";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
@@ -18,6 +18,7 @@ import VoucherListPage from "./pages/admin/VoucherListPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminShowtimesPage from "./pages/AdminShowtimesPage";
 import SeatSelectionPage from "./pages/SeatSelectionPage";
+import BookingPage from "./pages/BookingPage";
 import AdminStatsPage from "./pages/AdminStatsPage";
 import { useAuth } from "./context/AuthContext";
 
@@ -28,7 +29,7 @@ const NotFoundPage = () => (
     <span className="eyebrow">404 KHÔNG TÌM THẤY</span>
     <h1>Trang này đã rời rạp</h1>
     <p>Đường dẫn bạn truy cập không tồn tại / đã được thay đổi</p>
-    <a className="button button--primary" href="/">Về trang chủ</a>
+    <Link className="button button--primary" to="/">Về trang chủ</Link>
   </section>
 );
 
@@ -47,10 +48,14 @@ const App = () => (
       <Route path="register" element={<RegisterPage />} />
       <Route path="verify-email" element={<VerifyEmailPage />} />
       <Route path="forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="my-tickets" element={<ProtectedRoute><MyTicketsPage /></ProtectedRoute>} />
+      <Route path="my-tickets" element={<ProtectedRoute customerOnly><MyTicketsPage /></ProtectedRoute>} />
       <Route
         path="showtimes/:showtimeId/seats"
         element={<ProtectedRoute customerOnly><SeatSelectionPage /></ProtectedRoute>}
+      />
+      <Route
+        path="booking/:bookingId/combos"
+        element={<ProtectedRoute customerOnly><BookingPage /></ProtectedRoute>}
       />
       <Route
         path="admin"

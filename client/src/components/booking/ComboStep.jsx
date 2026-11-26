@@ -57,7 +57,7 @@ const ComboStep = ({ combos, qty, onChange, onChangeSeats, busy }) => (
                             <span className="flex items-center gap-2.5">
                                 <QtyBtn aria-label={`Giảm ${c.name}`} disabled={q === 0} onClick={() => onChange(c._id, -1)}>−</QtyBtn>
                                 <span className="w-4 text-center tabular-nums">{q}</span>
-                                <QtyBtn aria-label={`Thêm ${c.name}`} onClick={() => onChange(c._id, 1)}>+</QtyBtn>
+                                <QtyBtn aria-label={`Thêm ${c.name}`} disabled={q >= 20} onClick={() => onChange(c._id, 1)}>+</QtyBtn>
                             </span>
                             </div>
                         </div>
