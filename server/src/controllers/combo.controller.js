@@ -1,7 +1,8 @@
 import ComboService from "../services/combo.service.js";
 
 export const listCombos = async (req, res) => {
-  const combos = await ComboService.listCombos({ isAdmin: req.user?.role === "admin" });
+  const includeInactive = req.user?.role === "admin" && req.query.includeInactive === "true";
+  const combos = await ComboService.listCombos({ includeInactive });
   return res.status(200).json({ combos });
 };
 
