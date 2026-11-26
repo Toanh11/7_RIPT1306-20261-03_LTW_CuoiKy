@@ -29,7 +29,8 @@ const bookingSchema = new mongoose.Schema(
 
         // totalAmount = ticketAmount + comboAmount - discountAmount
         totalAmount: { type: Number, required: true, min: 0 },
-
+        customerName: { type: String, trim: true, maxlength: 100, default: null },
+        customerContact: { type: String, trim: true, maxlength: 120, default: null },
         status: {
             type: String,
             enum: ["PENDING", "CONFIRMED", "CANCELLED"],
