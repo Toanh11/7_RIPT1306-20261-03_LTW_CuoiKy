@@ -1,9 +1,12 @@
 import mongoose from "mongoose";
+import ShowtimeRepository from "../repositories/showtime.repository.js";
 import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
 import BookingRepository from "../repositories/booking.repository.js";
 import AppError from "../utils/AppError.js";
 import { SEAT_HOLD_DURATION_MS, HOLD_GRACE_MS } from "../config/booking.js";
 import { emitSeatRefs } from "../config/socket.js";
+
+const isId = (value) => mongoose.isObjectIdOrHexString(value);
 
 const rowLabel = (row) => {
     let value = row;
@@ -18,22 +21,30 @@ const rowLabel = (row) => {
 
 // 1. Sơ đồ ghế
 // Ghế LOCKED đã hết hạn được hiển thị là AVAILABLE ngay, không cần chờ job dọn dẹp.
+// Key trả về cho client giữ snake_case để không vỡ API.
 const getSeatMap = async ({ showtimeId, userId }) => {
-    if (!mongoose.isValidObjectId(showtimeId)) {
-        throw new AppError("Suất chiếu không hợp lệ", 400);
+    if (!isId(showtimeId)) throw new AppError("Suất chiếu không hợp lệ", 400);
+
+    const showtime = await ShowtimeRepository.findById(showtimeId);
+    if (!showtime) throw new AppError("Không tìm thấy suất chiếu", 404);
+    if (showtime.status !== "scheduled") throw new AppError("Suất chiếu đã bị hủy", 410);
+    if (showtime.startTime <= new Date()) {
+        throw new AppError("Suất chiếu đã bắt đầu, không thể đặt vé", 410);
     }
+
+    const rawSeats = await ShowtimeSeatRepository.findSeatsByShowtime(showtimeId);
+    if (rawSeats.length === 0) throw new AppError("Suất chiếu chưa có sơ đồ ghế", 404);
 
     const now = new Date();
-    const rawSeats = await ShowtimeSeatRepository.findSeatsByShowtime(showtimeId);
-
-    if (rawSeats.length === 0) {
-        throw new AppError("Suất chiếu chưa có sơ đồ ghế", 404);
-    }
+    const summary = { total: 0, available: 0, locked: 0, booked: 0, cancelled: 0 };
 
     const seats = rawSeats
         .map((seat) => {
             const lockExpired = seat.status === "LOCKED" && seat.lockedUntil <= now;
             const status = lockExpired ? "AVAILABLE" : seat.status;
+
+            summary.total += 1;
+            summary[status.toLowerCase()] += 1;
 
             return {
                 seat_id: seat.seatId,
@@ -43,7 +54,7 @@ const getSeatMap = async ({ showtimeId, userId }) => {
                 seat_col: seat.seatCol,
                 price: seat.price,
                 status,
-                // Không trả locked_by của người khác, chỉ cho biết ghế có phải của mình không
+                // Không trả lockedBy của người khác, chỉ cho biết ghế có phải của mình không
                 is_mine:
                     status === "LOCKED" &&
                     !!userId &&
@@ -52,30 +63,19 @@ const getSeatMap = async ({ showtimeId, userId }) => {
         })
         .sort((a, b) => a.seat_row - b.seat_row || a.seat_col - b.seat_col);
 
-    const summary = seats.reduce(
-        (acc, seat) => {
-            acc.total += 1;
-            acc[seat.status.toLowerCase()] += 1;
-            return acc;
-        },
-        { total: 0, available: 0, locked: 0, booked: 0, cancelled: 0 }
-    );
-
     return { showtime_id: showtimeId, summary, seats };
 };
 
 // 2. Ghế của một booking (màn hình chọn combo)
 const getBookingSeats = async ({ bookingId, userId }) => {
-    if (!mongoose.isValidObjectId(bookingId)) {
-        throw new AppError("Booking không hợp lệ", 400);
-    }
+    if (!isId(bookingId)) throw new AppError("Booking không hợp lệ", 400);
 
     const seats = await ShowtimeSeatRepository.findSeatsByBooking({ bookingId, userId });
     if (seats.length === 0) throw new AppError("Không tìm thấy ghế của booking", 404);
 
     return {
         seats,
-        ticket_amount: seats.reduce((sum, s) => sum + s.price, 0),
+        ticket_amount: seats.reduce((sum, seat) => sum + seat.price, 0),
     };
 };
 
@@ -121,7 +121,7 @@ const releaseExpiredHolds = async () => {
     const seatResult = await ShowtimeSeatRepository.releaseExpiredSeatsWithRefs();
     const bookingResult = await BookingRepository.cancelExpiredPendingBookings(cutoff);
 
-    emitSeatRefs(seatResult.refs, "AVAILABLE");
+    if (seatResult.refs.length > 0) emitSeatRefs(seatResult.refs, "AVAILABLE");
 
     return {
         releasedSeats: seatResult.modifiedCount,

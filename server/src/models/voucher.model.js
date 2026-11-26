@@ -38,11 +38,19 @@ voucherSchema.pre("validate", function () {
 voucherSchema.path("discountValue").validate(function (value) {
   return this.discountType === "percent" ? value > 0 && value <= 100 : value > 0;
 }, "Giá trị giảm giá không hợp lệ");
-voucherSchema.path("endDate").validate(function (value) {
-  return value > this.startDate;
-}, "Ngày kết thúc phải sau ngày bắt đầu");
-voucherSchema.path("usedCount").validate(function (value) {
-  return value <= this.usageLimit;
-}, "Số lượt đã dùng không được vượt quá giới hạn");
+voucherSchema.pre("validate", function () {
+  // Voucher fixed không dùng mức tối đa, đưa về null cho dữ liệu sạch
+  if (this.discountType === "fixed") this.maxDiscountAmount = null;
+
+  if (this.discountType === "percent" && this.discountValue > 100) {
+    this.invalidate("discountValue", "Giá trị giảm giá không hợp lệ");
+  }
+  if (this.startDate && this.endDate && this.endDate <= this.startDate) {
+    this.invalidate("endDate", "Ngày kết thúc phải sau ngày bắt đầu");
+  }
+  if (this.usedCount > this.usageLimit) {
+    this.invalidate("usageLimit", "Giới hạn lượt dùng không được nhỏ hơn số lượt đã dùng");
+  }
+});
 
 export default mongoose.models.Voucher || mongoose.model("Voucher", voucherSchema);

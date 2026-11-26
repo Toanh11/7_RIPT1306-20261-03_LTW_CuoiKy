@@ -4,14 +4,15 @@ import AppError from "../utils/AppError.js";
 import BookingRepository from "../repositories/booking.repository.js";
 import ShowtimeRepository from "../repositories/showtime.repository.js";
 import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
-import VoucherRepository from "../repositories/voucher.repository.js";
-import VoucherUsageRepository from "../repositories/voucherUsage.repository.js";
+import VoucherService from "./voucher.service.js";
+import { emitSeatRefs } from "../config/socket.js";
 import { CANCEL_BEFORE_SHOWTIME_MS } from "../config/booking.js";
 
 const TICKET_STATUSES = ["valid", "used", "cancelled"];
 const MAX_LIMIT = 50;
 const TICKET_CODE_REGEX = /^[A-F0-9]{24}$/; // crypto.randomBytes(12).toString("hex")
 const CHECK_IN_METHODS = ["qr", "code"];
+const CANCEL_CUTOFF_HOURS = CANCEL_BEFORE_SHOWTIME_MS / (60 * 60 * 1000);
 
 // Vé của một booking (màn hình sau khi xác nhận)
 const getBookingTickets = async ({ bookingId, userId }) => {
@@ -144,23 +145,29 @@ const cancelTicket = async ({ ticketId, userId }) => {
 
     const session = await mongoose.startSession();
     let bookingCancelled = false;
+    let seatRef = null;
 
     try {
         await session.withTransaction(async () => {
-            bookingCancelled = false; // withTransaction có thể chạy lại callback
+            // withTransaction có thể chạy lại callback
+            bookingCancelled = false;
+            seatRef = null;
 
             const ticket = await TicketRepository.findForCancel({ ticketId, userId, session });
             if (!ticket) throw new AppError("Không tìm thấy vé", 404);
             if (ticket.status === "used") throw new AppError("Vé đã được sử dụng, không thể hủy", 409);
             if (ticket.status === "cancelled") throw new AppError("Vé đã được hủy trước đó", 409);
 
-            // Quy tắc 2 tiếng: tính theo giờ chiếu trong DB, không tin client
+            // Quy tắc hủy trước giờ chiếu: tính theo giờ chiếu trong DB, không tin client
             const showtime = await ShowtimeRepository.findById(ticket.showtimeId, session);
             if (!showtime) throw new AppError("Không tìm thấy suất chiếu", 404);
 
             const msUntilStart = showtime.startTime.getTime() - Date.now();
             if (msUntilStart < CANCEL_BEFORE_SHOWTIME_MS) {
-                throw new AppError("Chỉ được hủy vé trước giờ chiếu ít nhất 2 tiếng", 400);
+                throw new AppError(
+                    `Chỉ được hủy vé trước giờ chiếu ít nhất ${CANCEL_CUTOFF_HOURS} giờ`,
+                    409
+                );
             }
 
             // 1. Hủy vé (atomic, chỉ khi còn valid)
@@ -169,7 +176,8 @@ const cancelTicket = async ({ ticketId, userId }) => {
                 throw new AppError("Không thể hủy vé, vui lòng thử lại", 409);
             }
 
-            // 2. Trả ghế về trống
+            // 2. Trả ghế về trống (lấy ref trước để emit realtime sau khi commit)
+            seatRef = await ShowtimeSeatRepository.findSeatRefById(ticket.showtimeSeatId, session);
             const released = await ShowtimeSeatRepository.releaseBookedSeat({
                 showtimeSeatId: ticket.showtimeSeatId,
                 bookingId: ticket.bookingId,
@@ -191,17 +199,11 @@ const cancelTicket = async ({ ticketId, userId }) => {
             bookingCancelled = result.modifiedCount === 1;
             if (!bookingCancelled) return;
 
-            const usages = await VoucherUsageRepository.findByBookingIds([ticket.bookingId], session);
-            if (usages.length) {
-                await VoucherUsageRepository.deleteByIds(usages.map(({ _id }) => _id), session);
-                for (const usage of usages) {
-                    const r = await VoucherRepository.decrementUsage(usage.voucherId, 1, session);
-                    if (!r.modifiedCount) {
-                        throw new AppError("Không thể hoàn lượt dùng voucher", 409);
-                    }
-                }
-            }
+            await VoucherService.refundUsages([ticket.bookingId], session);
         });
+
+        // Emit SAU khi transaction commit
+        if (seatRef) emitSeatRefs([seatRef], "AVAILABLE");
 
         return {
             success: true,
@@ -210,7 +212,8 @@ const cancelTicket = async ({ ticketId, userId }) => {
                 : "Hủy vé thành công",
             bookingCancelled,
         };
-    } finally {
+    } 
+    finally {
         await session.endSession();
     }
 };

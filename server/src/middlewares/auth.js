@@ -89,10 +89,14 @@ const requireCustomer = (req, res, next) => {
 };
 
 const optionalAuth = (req, res, next) => {
-  if (!req.headers.authorization) {
-    return next();
-  }
-  return verifyToken(req, res, next);
+  if (!req.headers.authorization) return next();
+
+  // Token lỗi/hết hạn: bỏ qua, đi tiếp như khách
+  const guestRes = {
+    status: () => guestRes,
+    json: () => next(),
+  };
+  return verifyToken(req, guestRes, next);
 };
 
 export { verifyToken, requireRole, optionalAuth , requireCustomer };
