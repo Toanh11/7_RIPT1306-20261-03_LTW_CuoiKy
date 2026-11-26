@@ -18,46 +18,58 @@ import VoucherListPage from "./pages/admin/VoucherListPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminShowtimesPage from "./pages/AdminShowtimesPage";
 import SeatSelectionPage from "./pages/SeatSelectionPage";
+import AdminStatsPage from "./pages/AdminStatsPage";
+import { useAuth } from "./context/AuthContext";
+
 
 const NotFoundPage = () => (
   <section className="not-found page-container">
-    <span className="eyebrow">404 · KHÔNG TÌM THẤY</span>
-    <h1>Trang này đã rời rạp.</h1>
-    <p>Đường dẫn bạn truy cập không tồn tại hoặc đã được thay đổi.</p>
+    <span className="eyebrow">404 KHÔNG TÌM THẤY</span>
+    <h1>Trang này đã rời rạp</h1>
+    <p>Đường dẫn bạn truy cập không tồn tại / đã được thay đổi</p>
     <a className="button button--primary" href="/">Về trang chủ</a>
   </section>
 );
+
+const BlockAdmin = ({ children }) => {
+  const { user } = useAuth();
+  if (user?.role === "admin") return <Navigate to="/admin" replace />;
+  return children;
+};
 
 const App = () => (
   <Routes>
     <Route element={<MainLayout />}>
       <Route index element={<HomePage />} />
-      <Route path="movies/:id" element={<MovieDetailPage />} />
+      <Route path="movies/:id" element={<BlockAdmin><MovieDetailPage /></BlockAdmin>} />
       <Route path="login" element={<LoginPage />} />
       <Route path="register" element={<RegisterPage />} />
       <Route path="verify-email" element={<VerifyEmailPage />} />
       <Route path="forgot-password" element={<ForgotPasswordPage />} />
       <Route path="my-tickets" element={<ProtectedRoute><MyTicketsPage /></ProtectedRoute>} />
       <Route
+        path="showtimes/:showtimeId/seats"
+        element={<ProtectedRoute customerOnly><SeatSelectionPage /></ProtectedRoute>}
+      />
+      <Route
         path="admin"
         element={<ProtectedRoute adminOnly><AdminLayout /></ProtectedRoute>}
       >
         <Route index element={<AdminHomePage />} />
         <Route path="movies" element={<MovieListPage />} />
-        <Route
-          path="showtimes/:showtimeId/seats"
-          element={<ProtectedRoute><SeatSelectionPage /></ProtectedRoute>}
-        />
+        
         <Route path="movies/new" element={<MovieFormPage />} />
         <Route path="movies/:id/edit" element={<MovieFormPage />} />
         <Route path="rooms" element={<RoomListPage />} />
         <Route path="rooms/new" element={<RoomFormPage />} />
         <Route path="rooms/:id/edit" element={<RoomFormPage />} />
         <Route path="showtimes" element={<AdminShowtimesPage />} />
+        <Route path="stats" element={<AdminStatsPage />} />
         <Route path="vouchers" element={<VoucherListPage />} />
         <Route path="vouchers/new" element={<VoucherFormPage />} />
         <Route path="vouchers/:id/edit" element={<VoucherFormPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
+        
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Route>

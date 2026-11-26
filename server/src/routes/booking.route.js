@@ -1,13 +1,13 @@
 import express from "express";
 import BookingController from "../controllers/booking.controller.js";
 import TicketController from "../controllers/ticket.controller.js";
-import { verifyToken } from "../middlewares/auth.js";
+import { verifyToken, requireCustomer } from "../middlewares/auth.js";
 import { bookingLimiter, seatHoldLimiter } from "../middlewares/rateLimiter.js";
 
 const router = express.Router();
 
 // verifyToken PHẢI đứng trước limiter thì limiter mới key theo user
-router.use(verifyToken, bookingLimiter);
+router.use(verifyToken, bookingLimiter, requireCustomer);
 
 router.get("/my-tickets", BookingController.getMyTickets);
 router.delete("/my-tickets/:id", BookingController.cancelMyTickets);

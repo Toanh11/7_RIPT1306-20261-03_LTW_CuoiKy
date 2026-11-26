@@ -74,6 +74,19 @@ const requireRole = (role) => {
     return next();
   };
 };
+const requireCustomer = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ message: "Chưa xác thực người dùng" });
+  }
+
+  if (req.user.role === "admin") {
+    return res.status(403).json({
+      message: "Tài khoản quản trị không thể đặt vé hoặc xem vé của khách",
+    });
+  }
+
+  return next();
+};
 
 const optionalAuth = (req, res, next) => {
   if (!req.headers.authorization) {
@@ -82,4 +95,4 @@ const optionalAuth = (req, res, next) => {
   return verifyToken(req, res, next);
 };
 
-export { verifyToken, requireRole, optionalAuth };
+export { verifyToken, requireRole, optionalAuth , requireCustomer };

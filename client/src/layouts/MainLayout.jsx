@@ -4,10 +4,14 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { useToast } from "../components/Toast";
 import Button from "../components/Button";
+import logo from "../assets/logo.png";
+
 
 const MainLayout = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, logout } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const isCustomer = user && !isAdmin;
   const { theme, toggleTheme } = useTheme();
   const { showToast } = useToast();
 
@@ -26,9 +30,12 @@ const MainLayout = () => {
     <div className="app-shell">
       <header className="site-header">
         <div className="site-header__inner">
-          <Link className="brand" to="/" onClick={closeMenu} aria-label="RedCine - trang chủ">
-            <span className="brand__mark">▶</span>
-            <span>RED<span className="brand__accent">CINE</span></span>
+          <Link className="brand" to={isAdmin ? "/admin" : "/"} onClick={closeMenu} aria-label="ANTCinema - trang chủ">
+            <img className="brand__logo" src={logo} alt="ANTCinema" />
+            <span className="brand__text">
+              <span>ANT</span>
+              <span className="brand__accent">Cinema</span>
+            </span>
           </Link>
           <button
             className="mobile-menu-toggle"
@@ -42,9 +49,9 @@ const MainLayout = () => {
             <span />
           </button>
           <nav className={`main-nav${menuOpen ? " main-nav--open" : ""}`} aria-label="Điều hướng chính">
-            <NavLink to="/" end onClick={closeMenu}>Trang chủ</NavLink>
-            {user && <NavLink to="/my-tickets" onClick={closeMenu}>Vé của tôi</NavLink>}
-            {user?.role === "admin" && <NavLink to="/admin" onClick={closeMenu}>Quản trị</NavLink>}
+            {!isAdmin && <NavLink to="/" end onClick={closeMenu}>Trang chủ</NavLink>}
+            {isCustomer && <NavLink to="/my-tickets" onClick={closeMenu}>Vé của tôi</NavLink>}
+            {isAdmin && <NavLink to="/admin" onClick={closeMenu}>Quản trị</NavLink>}
             <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label="Đổi giao diện">
               {theme === "dark" ? "☀" : "☾"}
               <span className="theme-toggle__label">{theme === "dark" ? "Sáng" : "Tối"}</span>
@@ -63,9 +70,13 @@ const MainLayout = () => {
       <footer className="site-footer">
         <div className="site-footer__inner">
           <Link className="brand brand--footer" to="/">
-            <span className="brand__mark">R</span><span>RED<span className="brand__accent">CINE</span></span>
+            <img className="brand__logo" src={logo} alt="ANTCinema" />
+            <span className="brand__text">
+              <span>ANT</span>
+              <span className="brand__accent">Cinema</span>
+            </span>
           </Link>
-          <p>© 2026 REDCINE · Rạp chiếu phim mini</p>
+          <p>© 2026 ANTCinema : Rạp chiếu phim mini</p>
         </div>
       </footer>
     </div>
