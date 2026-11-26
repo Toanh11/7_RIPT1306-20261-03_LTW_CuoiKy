@@ -31,6 +31,34 @@ export const setUnauthorizedHandler = (fn) => {
   unauthorizedHandler = fn;
 };
 
+// Các URL không bao giờ thử refresh (không cần token hoặc chính là refresh)
+const NO_REFRESH_URLS = ["/auth/login", "/auth/register", "/auth/refresh"];
+
+// Một promise dùng chung: nhiều request cùng hết hạn thì chỉ gọi refresh MỘT lần
+let refreshPromise = null;
+
+const refreshAccessToken = () => {
+  if (!refreshPromise) {
+    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+    if (!refreshToken) return Promise.reject(new Error("Không có refresh token"));
+
+    // Dùng axios gốc (không qua interceptor) để không bị lặp vô hạn khi refresh cũng 401
+    refreshPromise = axios
+      .post(`${api.defaults.baseURL}/auth/refresh`, { refreshToken }, { timeout: 15000 })
+      .then(({ data }) => {
+        const accessToken = data.accessToken ?? data.token;
+        if (!accessToken) throw new Error("Phản hồi refresh không có access token");
+        localStorage.setItem(TOKEN_KEY, accessToken);
+        if (data.refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);
+        return accessToken;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+};
+
 // tự gắn token vào header trước khi gửi
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);
@@ -41,7 +69,7 @@ api.interceptors.request.use((config) => {
 // chuẩn hóa lỗi, và xử lý 401 sau nhận
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (axios.isCancel(error)) return Promise.reject(error);
 
     const { response, config } = error;
@@ -49,8 +77,23 @@ api.interceptors.response.use(
 
     // Chỉ coi là "token hết hạn" khi request CÓ gửi token
     // Nếu không, đăng nhập sai mật khẩu (cũng 401) sẽ bị đá về trang đăng nhập một cách vô nghĩa
-    if (status === 401 && config?.headers?.Authorization && unauthorizedHandler) {
-      unauthorizedHandler();
+    if (status === 401 && config?.headers?.Authorization && !NO_REFRESH_URLS.includes(config.url)) {
+      // Token hết hạn: thử đổi token một lần rồi gửi lại request gốc
+      if (!config._retry) {
+        config._retry = true;
+        let accessToken = null;
+        try {
+          accessToken = await refreshAccessToken();
+        } catch {
+          // refresh hỏng: rơi xuống bên dưới để đăng xuất
+        }
+        if (accessToken) {
+          config.headers.Authorization = `Bearer ${accessToken}`;
+          return api(config);
+        }
+      }
+      // Đã thử lại mà vẫn 401, hoặc refresh thất bại → hết phiên
+      if (unauthorizedHandler) unauthorizedHandler();
     }
 
     return Promise.reject(
