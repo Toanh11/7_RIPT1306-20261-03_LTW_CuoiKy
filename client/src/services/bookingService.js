@@ -1,3 +1,5 @@
+import api from "./api";
+
 export const fetchBooking = (bookingId) =>
   api.get(`/bookings/${bookingId}`).then((r) => r.data); // { data: booking, hold_expires_at }
 
@@ -21,3 +23,12 @@ export const removeVoucher = (bookingId) =>
 
 export const confirmBooking = (bookingId, recipient) =>
     api.post(`/bookings/${bookingId}/confirm`, recipient).then((r) => r.data);
+
+export const fetchSeatMap = (showtimeId) =>
+  api.get(`/showtimes/${showtimeId}/seats`).then((r) => r.data.data ?? r.data);
+
+export const fetchShowtime = (showtimeId) =>
+  api.get(`/showtimes/${showtimeId}`).then((r) => r.data.showtime);
+
+export const holdSeats = (showtimeId, seatIds) =>
+  api.post("/bookings/hold", { showtimeId, seatIds }).then((r) => r.data);
