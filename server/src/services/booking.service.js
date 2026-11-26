@@ -18,6 +18,8 @@ import { emitSeatRefs } from "../config/socket.js";
 
 // Chỉ để hiển thị cho client, suy ra từ CANCEL_BEFORE_SHOWTIME_MS
 const CANCEL_CUTOFF_HOURS = CANCEL_BEFORE_SHOWTIME_MS / (60 * 60 * 1000);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^(?:0|\+84|84)\d{9}$/;
 
 /* ---------------- Helpers ---------------- */
 
@@ -348,7 +350,27 @@ const removeVoucher = async ({ bookingId, userId }) => {
 /* ---------------- 4. Xác nhận ---------------- */
 // Tạo n vé (n = số ghế) cùng 1 booking, trong cùng transaction với chốt ghế và voucher
 
-const confirmBooking = async ({ bookingId, userId }) => {
+// Kiểm tra và chuẩn hóa thông tin nhận vé; không tin dữ liệu client
+const parseRecipient = (input) => {
+    const name = typeof input?.customerName === "string"
+        ? input.customerName.trim().replace(/\s+/g, " ")
+        : "";
+    const contact = typeof input?.customerContact === "string" ? input.customerContact.trim() : "";
+
+    if (name.length < 2 || name.length > 100) {
+        throw new AppError("Vui lòng nhập họ và tên (2–100 ký tự)", 400);
+    }
+    if (contact.length <= 120 && EMAIL_RE.test(contact)) {
+        return { customerName: name, customerContact: contact.toLowerCase() };
+    }
+    const phone = contact.replace(/[\s.-]/g, "");
+    if (PHONE_RE.test(phone)) return { customerName: name, customerContact: phone };
+
+    throw new AppError("Số điện thoại hoặc email không hợp lệ", 400);
+};
+
+const confirmBooking = async ({ bookingId, userId, recipient }) => {
+    const info = parseRecipient(recipient); // lỗi thì trả 400 ngay, chưa đụng tới DB
     const session = await mongoose.startSession();
     let bookedSeats = [];
 
@@ -396,13 +418,17 @@ const confirmBooking = async ({ bookingId, userId }) => {
 
             const updated = await BookingRepository.confirmBooking(
                 bookingId,
-                calculateTotals({
-                    ticketAmount: booking.ticketAmount,
-                    comboAmount: booking.comboAmount,
-                    discountAmount,
-                }),
+                {
+                    ...calculateTotals({
+                        ticketAmount: booking.ticketAmount,
+                        comboAmount: booking.comboAmount,
+                        discountAmount,
+                    }),
+                    ...info,
+                },
                 session
             );
+
             if (updated.modifiedCount !== 1) {
                 throw new AppError("Không thể xác nhận booking", 409);
             }
@@ -574,6 +600,8 @@ const getMyTickets = async ({ userId, page = 1, limit = 100 }) => {
                         quantity: combo.quantity,
                         price: combo.price,
                     })),
+                    customerName: booking.customerName,
+                    customerContact: booking.customerContact,
                 },
             };
         }),
@@ -584,6 +612,19 @@ const getMyTickets = async ({ userId, page = 1, limit = 100 }) => {
             pages: Math.ceil(total / ticketsLimit),
         },
         cancellationCutoffHours: CANCEL_CUTOFF_HOURS,
+    };
+};
+
+const getBooking = async ({ bookingId, userId }) => {
+    if (!mongoose.isValidObjectId(bookingId)) {
+        throw new AppError("Booking không hợp lệ", 400);
+    }
+    const booking = await BookingRepository.findBookingForUser({ bookingId, userId });
+    if (!booking) throw new AppError("Không tìm thấy booking", 404);
+
+    return {
+        booking,
+        hold_expires_at: new Date(booking.createdAt.getTime() + SEAT_HOLD_DURATION_MS),
     };
 };
 
@@ -605,6 +646,7 @@ const BookingService = {
     confirmBooking,
     cancelBooking,
     getMyTickets,
+    getBooking,
 };
 
 export default BookingService;
