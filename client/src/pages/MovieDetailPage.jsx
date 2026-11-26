@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Link, useParams, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService, showtimeService } from "../services";
 import Spinner from "../components/Spinner";
