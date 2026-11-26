@@ -23,7 +23,7 @@ const showtimeSeatSchema = new mongoose.Schema(
         lockedUntil: { type: Date, default: null },
         bookingId: { type: mongoose.Schema.Types.ObjectId, ref: "Booking", default: null },
     },
-    { timestamps: true, collection: "showtime_seats" }
+    { timestamps: true, collection: "showtimeseats" }
 );
 
 // Một ghế chỉ có một document trong một suất chiếu

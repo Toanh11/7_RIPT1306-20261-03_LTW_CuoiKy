@@ -5,7 +5,7 @@ const voucherUsageSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   bookingId: { type: mongoose.Schema.Types.ObjectId, ref: "Booking", required: true },
   createdAt: { type: Date, default: Date.now },
-}, { collection: "voucher_usages", versionKey: false });
+}, { collection: "voucherusages", versionKey: false });
 
 voucherUsageSchema.index({ voucherId: 1, userId: 1 }, { unique: true });
 voucherUsageSchema.index({ bookingId: 1 });
