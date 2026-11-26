@@ -21,6 +21,7 @@ import SeatSelectionPage from "./pages/SeatSelectionPage";
 import BookingPage from "./pages/BookingPage";
 import AdminStatsPage from "./pages/AdminStatsPage";
 import { useAuth } from "./context/AuthContext";
+import AdminCombosPage from "./pages/AdminCombosPage";
 
 
 
@@ -69,6 +70,7 @@ const App = () => (
         <Route path="rooms" element={<RoomListPage />} />
         <Route path="rooms/new" element={<RoomFormPage />} />
         <Route path="rooms/:id/edit" element={<RoomFormPage />} />
+        <Route path="combos" element={<AdminCombosPage />} />
         <Route path="showtimes" element={<AdminShowtimesPage />} />
         <Route path="stats" element={<AdminStatsPage />} />
         <Route path="vouchers" element={<VoucherListPage />} />
