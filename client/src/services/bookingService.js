@@ -32,3 +32,6 @@ export const fetchShowtime = (showtimeId) =>
 
 export const holdSeats = (showtimeId, seatIds) =>
   api.post("/bookings/hold", { showtimeId, seatIds }).then((r) => r.data);
+
+export const cancelBooking = (bookingId) =>
+  api.post(`/bookings/${bookingId}/cancel`).then((r) => r.data);

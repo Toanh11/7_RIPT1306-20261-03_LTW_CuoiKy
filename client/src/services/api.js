@@ -57,6 +57,7 @@ api.interceptors.response.use(
       new ApiError({
         status,
         message:
+          response?.data?.errors?.[0]?.message ??
           response?.data?.message ??
           (response ? "Có lỗi xảy ra, vui lòng thử lại" : "Không kết nối được máy chủ"),
         errors: response?.data?.errors ?? [],
