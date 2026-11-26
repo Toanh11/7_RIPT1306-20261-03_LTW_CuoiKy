@@ -39,8 +39,8 @@ const confirmBooking = async (req, res, next) => {
         const result = await BookingService.confirmBooking({
             bookingId: req.params.bookingId,
             userId: req.user._id,
+            recipient: req.body,
         });
-
         return res.status(200).json(result);
     } 
     catch (error) {
