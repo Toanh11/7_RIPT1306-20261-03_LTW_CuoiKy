@@ -1,23 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 
-// Tính theo mốc deadline thay vì trừ dần, tab bị throttle vẫn không lệch giờ
-export default function useCountdown(seconds, onExpire) {
-    const deadline = useRef(Date.now() + seconds * 1000);
+const secondsUntil = (deadline) => Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+
+// deadline: timestamp (ms) hoặc null (chưa biết). Trả về số giây còn lại, null nếu chưa có mốc.
+export default function useCountdownTo(deadline, onExpire) {
     const cb = useRef(onExpire);
     cb.current = onExpire;
-    const [left, setLeft] = useState(seconds);
+    const firedFor = useRef(null); // tránh gọi 2 lần (StrictMode)
+    const [left, setLeft] = useState(() => (deadline ? secondsUntil(deadline) : null));
 
     useEffect(() => {
-        const id = setInterval(() => {
-        const s = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+        if (!deadline) return undefined;
+
+        const tick = () => {
+        const s = secondsUntil(deadline);
         setLeft(s);
         if (s === 0) {
             clearInterval(id);
-            cb.current();
+            if (firedFor.current !== deadline) {
+                firedFor.current = deadline;
+                cb.current();
+            }
         }
-        }, 1000);
-        return () => clearInterval(id);
-    }, []);
+        };
+        const id = setInterval(tick, 1000);
+        tick();
+        return () => clearInterval(id); // cleanup
+    }, [deadline]);
 
     return left;
 }
