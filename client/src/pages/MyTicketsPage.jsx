@@ -61,6 +61,8 @@ const MyTicketsPage = () => {
           combos: booking.combos || [],
           showtime: ticket.showtimeId || {},
           tickets: [],
+          customerName: booking.customerName,
+          customerContact: booking.customerContact,
         });
       }
       groups.get(bookingId).tickets.push(ticket);
@@ -132,6 +134,7 @@ const MyTicketsPage = () => {
                     <h3>{movie.title || "Suất chiếu REDCINE"}</h3>
                     <p>{formatDate(showtime.startTime)}</p>
                     <p>Phòng {room.name || "—"} · {booking.tickets.length} vé</p>
+                    {booking.customerName && <p>Người nhận: {booking.customerName} · {booking.customerContact}</p>}
                     {booking.combos.length > 0 && <p>Combo: {booking.combos.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</p>}
                     {booking.voucherCode && <p>Mã giảm giá: {booking.voucherCode} · Giảm {formatMoney(booking.discountAmount)}</p>}
                     <strong>{formatMoney(booking.totalPrice)}</strong>

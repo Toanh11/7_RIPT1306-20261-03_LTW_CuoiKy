@@ -600,6 +600,8 @@ const getMyTickets = async ({ userId, page = 1, limit = 100 }) => {
                         quantity: combo.quantity,
                         price: combo.price,
                     })),
+                    customerName: booking.customerName,
+                    customerContact: booking.customerContact,
                 },
             };
         }),
