@@ -21,6 +21,20 @@ const formatMoney = (value) => new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 0,
 }).format(value || 0);
 
+const loadImage = (src) => new Promise((resolve, reject) => {
+  const image = new Image();
+  image.onload = () => resolve(image);
+  image.onerror = reject;
+  image.src = src;
+});
+
+const fitText = (ctx, text, maxWidth) => {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let out = text;
+  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) out = out.slice(0, -1);
+  return `${out}…`;
+};
+
 const MyTicketsPage = () => {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -71,7 +85,15 @@ const MyTicketsPage = () => {
   }, [result]);
   const cancellationCutoffHours = result?.cancellationCutoffHours ?? 2;
 
-  const requestCancel = (booking) => setCancelTarget(booking);
+  const canCancelTicket = (ticket, showtime) =>
+    ticket.status === "valid"
+    && Boolean(showtime.startTime)
+    && Date.now() < new Date(showtime.startTime).getTime()
+      - cancellationCutoffHours * 60 * 60 * 1000;
+
+  const requestCancel = (ticket, bookingCode) =>
+    setCancelTarget({ id: ticket._id, seatLabel: ticket.seatLabel, bookingCode });
+
   const closeCancel = () => {
     if (!cancelLoading) setCancelTarget(null);
   };
@@ -80,14 +102,77 @@ const MyTicketsPage = () => {
     if (!cancelTarget) return;
     setCancelLoading(true);
     try {
-      await ticketService.cancel(cancelTarget.id);
-      showToast("Đã hủy đơn vé");
+      await ticketService.cancelTicket(cancelTarget.id);
+      showToast(`Đã hủy vé ghế ${cancelTarget.seatLabel}`);
       setCancelTarget(null);
       await loadTickets();
     } catch (requestError) {
       showToast(requestError.message || "Không thể hủy vé", "error");
     } finally {
       setCancelLoading(false);
+    }
+  };
+
+    // Lưu vé thành ảnh PNG (vẽ bằng canvas, QR lấy từ chính mã trên trang)
+  const saveTicket = async ({ ticket, movie, room, showtime, bookingCode }) => {
+    try {
+      const svg = document.querySelector(`#qr-${ticket._id} svg`);
+      if (!svg) throw new Error("Không tìm thấy mã QR của vé");
+      await document.fonts?.ready;
+      const qrImage = await loadImage(
+        `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`
+      );
+
+      const W = 900;
+      const H = 340;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      const font = '"Be Vietnam Pro", system-ui, sans-serif';
+      const textMax = W - 340;
+
+      ctx.fillStyle = "#17141a";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#e5212e";
+      ctx.fillRect(0, 0, 12, H);
+
+      ctx.fillStyle = "#ff4b5f";
+      ctx.font = `800 18px ${font}`;
+      ctx.fillText("ANT CINEMA", 44, 50);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `800 30px ${font}`;
+      ctx.fillText(fitText(ctx, movie.title || "Suất chiếu", textMax), 44, 98);
+
+      ctx.fillStyle = "#b9b5bf";
+      ctx.font = `500 20px ${font}`;
+      ctx.fillText(fitText(ctx, formatDate(showtime.startTime), textMax), 44, 138);
+      ctx.fillText(`Phòng ${room.name || "—"} · ${ticket.seatType === "vip" ? "Ghế VIP" : "Ghế thường"}`, 44, 168);
+
+      ctx.fillStyle = "#ff4b5f";
+      ctx.font = `800 52px ${font}`;
+      ctx.fillText(`GHẾ ${ticket.seatLabel}`, 44, 238);
+
+      ctx.fillStyle = "#b9b5bf";
+      ctx.font = `500 15px ${font}`;
+      ctx.fillText(`Mã vé: ${ticket.ticketCode}`, 44, 282);
+      ctx.fillText(`Mã đơn: ${bookingCode}`, 44, 304);
+      ctx.fillText("Đưa mã QR cho nhân viên khi vào rạp", 44, 326);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(W - 290, 40, 260, 260);
+      ctx.drawImage(qrImage, W - 280, 50, 240, 240);
+
+      const link = document.createElement("a");
+      link.href = canvas.toDataURL("image/png");
+      link.download = `ve-${ticket.seatLabel}-${ticket.ticketCode}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast(`Đã lưu vé ghế ${ticket.seatLabel}`);
+    } catch (saveError) {
+      showToast(saveError.message || "Không thể lưu vé", "error");
     }
   };
 
@@ -109,10 +194,10 @@ const MyTicketsPage = () => {
             const showtime = booking.showtime || {};
             const movie = showtime.movieId || {};
             const room = showtime.roomId || {};
-            const canCancel = booking.status === "confirmed"
-              && showtime.startTime
-              && Date.now() < new Date(showtime.startTime).getTime()
-                - cancellationCutoffHours * 60 * 60 * 1000;
+            const allCancelled = booking.tickets.length > 0
+              && booking.tickets.every((item) => item.status === "cancelled");
+            const bookingStatus = allCancelled ? "cancelled" : booking.status;
+
             return (
               <article className="booking-card" key={booking.id}>
                 <header className="booking-card__header">
@@ -120,8 +205,8 @@ const MyTicketsPage = () => {
                     <span className="eyebrow">MÃ ĐƠN</span>
                     <h2>{booking.code}</h2>
                   </div>
-                  <span className={`status-pill status-pill--${booking.status}`}>
-                    {booking.status === "confirmed" ? "Đã xác nhận" : "Đã hủy"}
+                  <span className={`status-pill status-pill--${bookingStatus}`}>
+                    {bookingStatus === "confirmed" ? "Đã xác nhận" : "Đã hủy"}
                   </span>
                 </header>
                 <div className="booking-card__summary">
@@ -139,39 +224,66 @@ const MyTicketsPage = () => {
                     {booking.voucherCode && <p>Mã giảm giá: {booking.voucherCode} · Giảm {formatMoney(booking.discountAmount)}</p>}
                     <strong>{formatMoney(booking.totalPrice)}</strong>
                   </div>
-                  <Button
-                    variant="outline"
-                    disabled={!canCancel}
-                    title={canCancel
-                      ? "Hủy đơn đặt vé"
-                      : `Chỉ có thể hủy trước giờ chiếu ít nhất ${cancellationCutoffHours} tiếng`}
-                    onClick={() => requestCancel(booking)}
-                  >
-                    Hủy vé
-                  </Button>
                 </div>
                 <div className="ticket-grid">
-                  {booking.tickets.map((ticket) => (
-                    <div className="ticket-card" key={ticket._id}>
-                      <div className="ticket-card__info">
-                        <span className="eyebrow">VÉ · GHẾ {ticket.seatLabel}</span>
-                        <h4>{movie.title || "REDCINE"}</h4>
-                        <p>{formatDate(showtime.startTime)}</p>
-                        <p>Phòng {room.name || "—"} · {ticket.seatType === "vip" ? "Ghế VIP" : "Ghế thường"}</p>
-                        <p className="ticket-card__code">Mã vé: <strong>{ticket.ticketCode}</strong></p>
-                        <span className={`status-pill status-pill--${ticket.status}`}>
-                          {ticket.status === "valid" ? "Còn hiệu lực" : ticket.status === "used" ? "Đã sử dụng" : "Đã hủy"}
-                        </span>
+                {booking.tickets.map((ticket) => {
+                  const cancellable = canCancelTicket(ticket, showtime);
+                  return (
+                    <div
+                      className={`ticket-card ticket-row${ticket.status === "cancelled" ? " ticket-card--cancelled" : ""}`}
+                      key={ticket._id}
+                    >
+                      <div className="ticket-row__seat">
+                        <span className="eyebrow">GHẾ</span>
+                        <strong>{ticket.seatLabel}</strong>
                       </div>
+
+                      <div className="ticket-card__info ticket-row__info">
+                        <p className="ticket-card__code">Mã vé: <strong>{ticket.ticketCode}</strong></p>
+                        <p>{ticket.seatType === "vip" ? "Ghế VIP" : "Ghế thường"} · Phòng {room.name || "—"}</p>
+                        {ticket.status === "valid" && !cancellable && (
+                          <small className="ticket-card__hint">
+                            Chỉ hủy được trước giờ chiếu {cancellationCutoffHours} tiếng
+                          </small>
+                        )}
+                      </div>
+
+                      <span className={`status-pill status-pill--${ticket.status} ticket-row__status`}>
+                        {ticket.status === "valid" ? "Còn hiệu lực" : ticket.status === "used" ? "Đã sử dụng" : "Đã hủy"}
+                      </span>
+
+                      <div className="ticket-row__actions">
+                        {ticket.status === "valid" && (
+                          <>
+                            <Button
+                              variant="outline"
+                              className="button--small"
+                              onClick={() => saveTicket({ ticket, movie, room, showtime, bookingCode: booking.code })}
+                            >
+                              Lưu vé
+                            </Button>
+                            <Button
+                              variant="outline"
+                              className="button--small"
+                              disabled={!cancellable}
+                              title={cancellable ? "Hủy vé ghế này" : `Chỉ hủy được trước giờ chiếu ${cancellationCutoffHours} tiếng`}
+                              onClick={() => requestCancel(ticket, booking.code)}
+                            >
+                              Hủy vé
+                            </Button>
+                          </>
+                        )}
+                      </div>
+
                       {ticket.ticketCode && (
-                        <div className="ticket-card__qr" aria-label={`Mã QR vé ${ticket.ticketCode}`}>
-                          <QRCodeSVG value={ticket.ticketCode} size={112} level="M" includeMargin />
-                          <small>Quét mã vé</small>
+                        <div className="ticket-card__qr ticket-row__qr" id={`qr-${ticket._id}`} aria-label={`Mã QR vé ${ticket.ticketCode}`}>
+                          <QRCodeSVG value={ticket.ticketCode} size={64} level="M" includeMargin />
                         </div>
                       )}
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
+              </div>
               </article>
             );
           })}
@@ -180,12 +292,15 @@ const MyTicketsPage = () => {
       <ConfirmDialog
         open={Boolean(cancelTarget)}
         title="Xác nhận hủy vé"
-        confirmLabel="Hủy đơn vé"
+        confirmLabel="Hủy vé"
         loading={cancelLoading}
         onCancel={closeCancel}
         onConfirm={confirmCancel}
       >
-        <p>Đơn <strong>{cancelTarget?.code}</strong> sẽ bị hủy cùng tất cả vé trong đơn. Thao tác này chỉ được phép trước giờ chiếu ít nhất {cancellationCutoffHours} tiếng.</p>
+        <p>
+          Bạn chắc chắn muốn hủy vé ghế <strong>{cancelTarget?.seatLabel}</strong>
+          {" "}(đơn <strong>{cancelTarget?.bookingCode}</strong>)? Hành động không thể hoàn tác.
+        </p>
       </ConfirmDialog>
     </section>
   );

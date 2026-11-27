@@ -22,20 +22,12 @@ const MovieCard = ({ movie }) => {
             <span className="poster-placeholder__initials">{initials || "RC"}</span>
           </div>
         )}
-        <span className="movie-card__poster-title">{title}</span>
-        {duration && <span className="movie-card__poster-meta">{genre.join(" · ")} · {duration}’</span>}
-        {status === "comingSoon" && (
-          <span className="movie-card__status">Sắp chiếu</span>
-        )}
+        {status === "comingSoon" && <span className="movie-card__status">Sắp chiếu</span>}
       </div>
 
       <div className="movie-card__content">
-        <h3 className="line-clamp-2 text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
-        {info && <p>{info}</p>}
-        <div className="movie-card__meta">
-          <span>{duration ? `${duration} phút` : "REDCINE"}</span>
-          <span className="movie-card__action">Xem chi tiết →</span>
-        </div>
+        {info && <p className="movie-card__genre">{info}</p>}
+        <h3 className="movie-card__title">{title}</h3>
       </div>
     </Link>
   );

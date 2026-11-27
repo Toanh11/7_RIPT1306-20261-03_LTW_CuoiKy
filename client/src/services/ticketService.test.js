@@ -6,6 +6,7 @@ vi.mock("./api", () => ({
   default: {
     get: vi.fn(),
     delete: vi.fn(),
+    patch: vi.fn(),
   },
   cleanParams: (params) => Object.fromEntries(
     Object.entries(params).filter(([, value]) => value !== "" && value !== null && value !== undefined)
@@ -33,5 +34,13 @@ describe("ticketService", () => {
 
     await expect(ticketService.cancel("booking-id")).resolves.toBe(response.data);
     expect(api.delete).toHaveBeenCalledWith("/bookings/my-tickets/booking-id");
+  });
+
+  it("cancels a single ticket by id", async () => {
+    const response = { data: { success: true } };
+    api.patch.mockResolvedValue(response);
+
+    await expect(ticketService.cancelTicket("ticket-id")).resolves.toBe(response.data);
+    expect(api.patch).toHaveBeenCalledWith("/tickets/ticket-id/cancel");
   });
 });

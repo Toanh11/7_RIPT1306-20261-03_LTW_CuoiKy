@@ -523,11 +523,158 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
 .mini-table thead th{position:sticky;top:0;background:var(--sheet);color:var(--mu);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
 .admin-layout > * { min-width: 0; }
 .admin-nav { max-width: 100%; overflow-x: auto; }
-
 .checkin-result{margin-top:20px;padding:16px;border:1px solid var(--danger);border-radius:12px}
-.checkin-result[data-valid="true"]{border-color:#2e9e5b}
+.checkin-result[data-valid="true"]{border-color:var(--success)}
 .checkin-result__title{margin:0 0 12px}
 .checkin-result__list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0 0 16px}
-.checkin-result__list dt{color:var(--muted,#9aa0a6)}
+.checkin-result__list dt{color:var(--text-muted)}
 .checkin-result__list dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:480px){.checkin-result__list{grid-template-columns:minmax(0,1fr)}}
+/* Hủy vé theo từng ghế (trang Vé của tôi) */
+.ticket-card--cancelled .ticket-card__info,
+.ticket-card--cancelled .ticket-card__qr { opacity: .55; }
+.ticket-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.ticket-card__hint { color: var(--text-muted); font-size: .74rem; }
+/* ===== Giao diện theo mẫu: góc vuông / bo lớn / bo tròn hoàn toàn ===== */
+:root { --radius-poster: 24px; --radius-pill: 999px; }
+
+/* --- Thanh menu: full-width, góc vuông, link đang mở gạch chân --- */
+.site-header { top: 0; width: 100%; max-width: none; margin: 0; border-width: 0 0 1px; border-radius: 0; box-shadow: none; }
+.site-header__inner { width: min(1180px, calc(100% - 32px)); min-height: 72px; padding: 0; }
+.site-header .main-nav a:not(.nav-login) { border-radius: 0; background: transparent; box-shadow: none; font-weight: 600; }
+.site-header .main-nav a.active:not(.nav-login) { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.site-header .nav-login { border-radius: var(--radius-pill); padding: 10px 26px !important; box-shadow: 0 6px 20px rgba(237, 35, 52, .4); }
+.site-header .nav-user__logout { border-radius: var(--radius-pill); }
+
+/* --- Banner: góc vuông, không viền --- */
+.hero-banner { width: min(1180px, calc(100% - 32px)); min-height: clamp(280px, 32vw, 380px); margin: 28px auto 40px; border: 0; border-radius: 0; box-shadow: none; }
+.hero-banner__content { padding: clamp(36px, 6vw, 64px) clamp(24px, 5vw, 56px); }
+
+/* --- Tiêu đề mục: chấm tròn đỏ + thanh đỏ ngắn bên dưới --- */
+.section-title { margin: 0 0 22px; }
+.section-title h2 { position: relative; display: inline-flex; align-items: center; gap: 12px; margin: 0; padding-bottom: 12px; font-size: clamp(1.3rem, 2.2vw, 1.7rem); font-weight: 800; }
+.section-title h2::before { content: ""; flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); }
+.section-title h2::after { content: ""; position: absolute; left: 28px; bottom: 0; width: 70px; height: 3px; border-radius: 2px; background: var(--accent); }
+
+/* --- Lưới và thẻ phim: poster bo 24px, thông tin nằm dưới poster --- */
+.movie-grid { gap: 36px 28px; }
+.movie-card { overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.movie-card:hover { transform: none; box-shadow: none; }
+.movie-card__poster { border: 1px solid var(--border); border-radius: var(--radius-poster); transition: transform .2s ease, box-shadow .2s ease; }
+.movie-card:hover .movie-card__poster { transform: translateY(-4px); box-shadow: var(--shadow); }
+.movie-card__poster::after { display: none; }
+.movie-card__hot { left: auto; right: 12px; }
+.movie-card__content { display: block; padding: 14px 4px 0; }
+.movie-card__content .movie-card__genre { min-height: 0; margin: 0 0 6px; color: var(--text-muted); font-size: .8rem; }
+.movie-card__content .movie-card__title { display: -webkit-box; margin: 0; overflow: hidden; font-size: 1rem; font-weight: 800; line-height: 1.35; text-transform: uppercase; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* --- Chân trang: căn giữa, thoáng --- */
+.site-footer { border-top: 0; }
+.site-footer__inner { flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding-block: 28px; text-align: center; }
+.site-footer p { max-width: none; text-align: center; }
+
+@media (max-width: 640px) {
+  .movie-grid { gap: 24px 14px; }
+  .movie-card__content { padding: 10px 2px 0; }
+  .movie-card__content .movie-card__title { font-size: .88rem; }
+}
+/* ===== Trang chi tiết phim theo mẫu ===== */
+.movie-hero { position: relative; overflow: hidden; isolation: isolate; color: #fff; border-bottom: 1px solid var(--border); }
+.movie-hero::before { content: ""; position: absolute; inset: -24px; z-index: -2; background: var(--hero-bg) center / cover no-repeat; filter: blur(22px) brightness(.5); }
+.movie-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(8 6 10 / 50%), rgb(8 6 10 / 82%)); }
+.movie-hero__inner { padding-block: 28px 48px; }
+.movie-hero .back-link { margin-bottom: 20px; }
+
+.movie-detail__layout { grid-template-columns: 280px minmax(0, 1fr); gap: 40px; }
+.movie-detail__poster { position: static; border-radius: 16px; box-shadow: 0 18px 50px rgb(0 0 0 / 45%); }
+.movie-detail__title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.movie-detail__content h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.2rem); line-height: 1.15; letter-spacing: 0; text-transform: uppercase; }
+.movie-badge { padding: 4px 12px; border: 1px solid rgb(255 255 255 / 70%); border-radius: var(--radius-pill); font-size: .8rem; font-weight: 800; white-space: nowrap; }
+.movie-detail__info { display: grid; gap: 4px; margin-bottom: 18px; color: rgb(255 255 255 / 82%); font-size: .95rem; }
+.movie-detail__info p { margin: 0; }
+.movie-detail__description { max-width: 760px; margin: 0; color: rgb(255 255 255 / 90%); line-height: 1.7; }
+.movie-detail__description:not(.is-expanded) { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.movie-detail__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 20px; }
+.link-button { padding: 0; border: 0; color: inherit; background: none; font: inherit; font-weight: 700; cursor: pointer; }
+.link-button:hover { color: #ff8798; }
+.trailer-button { display: inline-flex; align-items: center; gap: 10px; padding: 12px 26px; border: 1px solid rgb(255 255 255 / 30%); border-radius: var(--radius-pill); color: #ffd23f; background: rgb(0 0 0 / 30%); font: inherit; font-weight: 800; cursor: pointer; }
+.trailer-button:hover { border-color: #ffd23f; }
+.movie-trailer { margin: 0; border-radius: 12px; }
+
+/* Suất chiếu: mỗi ngày một khối, giờ chiếu dạng pill */
+.movie-showtimes { padding-top: 36px; }
+.movie-showtimes__list { display: grid; gap: 12px; margin-top: 8px; }
+.showtime-chip { min-width: 92px; padding: 10px 18px; border-radius: var(--radius-pill); text-align: center; }
+
+@media (max-width: 768px) {
+  .movie-detail__layout { grid-template-columns: 1fr; gap: 22px; }
+  .movie-detail__poster { width: min(240px, 70vw); margin-inline: auto; }
+}
+/* ===== Vé của tôi: đơn gọn, mỗi vé một hàng ===== */
+.booking-list { gap: 14px; }
+.booking-card { padding: 14px 18px; border-radius: 12px; box-shadow: none; }
+.booking-card__header { padding-bottom: 10px; }
+.booking-card__header h2 { margin: 2px 0 0; font-size: 1rem; }
+.booking-card__summary { padding: 12px 0; gap: 14px; }
+.booking-card__poster { width: 48px; height: 64px; border-radius: 6px; font-size: 1.4rem; }
+.booking-card__details h3 { margin-bottom: 3px; font-size: .95rem; }
+.booking-card__details p { margin: 2px 0; font-size: .78rem; }
+.booking-card__details strong { margin-top: 2px; }
+
+.ticket-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ticket-card.ticket-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto auto 76px;
+  grid-template-areas: "seat info status actions qr";
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.ticket-row__seat { grid-area: seat; display: grid; gap: 2px; text-align: center; }
+.ticket-row__seat .eyebrow { font-size: .6rem; letter-spacing: .12em; }
+.ticket-row__seat strong { color: var(--accent); font-size: 1.25rem; line-height: 1; }
+.ticket-row__info { grid-area: info; }
+.ticket-row__info p { margin: 2px 0; }
+.ticket-row__status { grid-area: status; }
+.ticket-row__actions { grid-area: actions; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ticket-row__qr { grid-area: qr; padding: 4px; border-radius: 6px; }
+.ticket-card__hint { display: block; color: var(--text-muted); font-size: .72rem; }
+
+@media (max-width: 720px) {
+  .ticket-card.ticket-row {
+    grid-template-columns: 48px minmax(0, 1fr) 76px;
+    grid-template-areas: "seat info qr" "status actions actions";
+    gap: 10px 12px;
+  }
+  .ticket-row__actions { justify-content: flex-start; }
+}
+/* ===== Các trang đặt vé (chọn ghế / combo / xác nhận): cân đối, bo góc vừa phải ===== */
+/* Nhận diện bằng cấu trúc: <section class="section-block"> chứa lưới 2 cột <div class="grid items-start"> */
+.section-block:has(> .grid.items-start) { width: min(1200px, calc(100% - 48px)); }
+
+/* Bo góc: 24px -> 14px, 16px -> 12px, 12px -> 10px */
+.section-block:has(> .grid.items-start) .rounded-3xl { border-radius: 14px; }
+.section-block:has(> .grid.items-start) .rounded-2xl { border-radius: 12px; }
+.section-block:has(> .grid.items-start) .rounded-xl { border-radius: 10px; }
+.section-block:has(> .grid.items-start) .rounded-t-xl { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+
+/* Khối lớn: padding đều, khoảng cách đều giữa các khối */
+.section-block:has(> .grid.items-start) .rounded-3xl.p-5 { padding: 24px; }
+.section-block:has(> .grid.items-start) > .mb-4,
+.section-block:has(> .grid.items-start) > .mb-5 { margin-bottom: 20px; }
+
+/* Hai cột tỉ lệ cân đối: cột trái rộng, cột phải 380px */
+@media (min-width: 1024px) {
+  .section-block:has(> .grid.items-start) > .grid.items-start {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 20px;
+  }
+}
+
+/* Combo: thẻ nhỏ gọn, ảnh thấp hơn, tự chia 2-3 cột theo bề rộng */
+.section-block:has(> .grid.items-start) .grid.sm\:grid-cols-2 {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.section-block:has(> .grid.items-start) .aspect-\[16\/10\] { aspect-ratio: 2 / 1; }
