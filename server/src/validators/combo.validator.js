@@ -1,19 +1,18 @@
 import { Joi } from "../middlewares/validate.js";
 
-// POST /api/combos (admin)
-export const createComboSchema = Joi.object({
-  name: Joi.string().trim().max(100).required().label("Tên combo"),
-  description: Joi.string().trim().max(500).allow("").label("Mô tả"),
-  price: Joi.number().min(0).required().label("Giá"),
-  imageUrl: Joi.string().trim().uri({ allowRelative: true }).allow("").label("Ảnh"),
-  isActive: Joi.boolean().label("Trạng thái"),
-});
+const fields = {
+  name: Joi.string().trim().min(2).max(100).label("Tên combo"),
+  description: Joi.string().trim().allow("").max(300).label("Mô tả"),
+  price: Joi.number().integer().positive().max(10_000_000).label("Giá"),
+  imageUrl: Joi.string().trim().allow("").max(2048).pattern(/^(https?:\/\/|\/)/i).label("Đường dẫn ảnh"),
+  isActive: Joi.boolean().label("Trạng thái bán"),
+};
 
-// PUT /api/combos/:id (admin): gửi trường nào sửa trường đó, ít nhất 1 trường
-export const updateComboSchema = Joi.object({
-  name: Joi.string().trim().max(100).label("Tên combo"),
-  description: Joi.string().trim().max(500).allow("").label("Mô tả"),
-  price: Joi.number().min(0).label("Giá"),
-  imageUrl: Joi.string().trim().uri({ allowRelative: true }).allow("").label("Ảnh"),
-  isActive: Joi.boolean().label("Trạng thái"),
-}).min(1);
+// POST /api/combos: bắt buộc có tên và giá
+export const createComboSchema = Joi.object({ ...fields, name: fields.name.required(), price: fields.price.required() });
+
+// PUT /api/combos/:id: gửi ít nhất một trường
+export const updateComboSchema = Joi.object(fields).min(1);
+
+// GET /api/combos?all=true (chỉ có tác dụng với admin)
+export const listCombosQuerySchema = Joi.object({ all: Joi.boolean().label("all") });

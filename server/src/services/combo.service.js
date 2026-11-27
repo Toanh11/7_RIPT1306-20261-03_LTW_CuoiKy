@@ -1,36 +1,47 @@
-import mongoose from "mongoose";
-import ComboRepository from "../repositories/combo.repository.js";
-import AppError from "../utils/AppError.js";
-import { pickFields } from "../utils/pickFields.js";
+import * as repo from "../repositories/comboCatalog.repository.js";
 
-const EDITABLE_FIELDS = ["name", "description", "price", "imageUrl", "isActive"];
+export class ComboServiceError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = "ComboServiceError";
+    this.status = status;
+  }
+}
 
-const assertValidId = (id) => {
-    if (!mongoose.isObjectIdOrHexString(id)) throw new AppError("Mã combo không hợp lệ", 400);
+const duplicateName = () => new ComboServiceError(409, "Tên combo đã tồn tại");
+
+export const listCombos = ({ isAdmin = false, all = false } = {}) => repo.findMany(isAdmin && all ? {} : { isActive: true });
+
+export const createCombo = async (data) => {
+  if (await repo.findByNameInsensitive(data.name)) throw duplicateName();
+  try {
+    return await repo.create(data);
+  } catch (err) {
+    if (err.code === 11000) throw duplicateName(); // hai admin tạo cùng tên cùng lúc: index unique chặn người đến sau
+    throw err;
+  }
 };
 
-const listCombos = ({ includeInactive = false } = {}) =>
-    ComboRepository.findAll({ includeInactive });
+export const updateCombo = async (id, changes) => {
+  const combo = await repo.findById(id);
+  if (!combo) throw new ComboServiceError(404, "Không tìm thấy combo");
+  if (changes.name && (await repo.findByNameInsensitive(changes.name, combo._id))) throw duplicateName();
 
-const createCombo = (payload) =>
-    ComboRepository.create(pickFields(payload, EDITABLE_FIELDS));
-
-const updateCombo = async (id, payload) => {
-    assertValidId(id);
-    const updates = pickFields(payload, EDITABLE_FIELDS);
-    if (Object.keys(updates).length === 0) {
-        throw new AppError("Cần cung cấp ít nhất một trường hợp lệ để cập nhật", 400);
-    }
-    const combo = await ComboRepository.updateById(id, updates);
-    if (!combo) throw new AppError("Không tìm thấy combo", 404);
-    return combo;
+  combo.set(changes);
+  try {
+    return await combo.save(); // save() để các ràng buộc của model được kiểm tra lại
+  } catch (err) {
+    if (err.code === 11000) throw duplicateName();
+    throw err;
+  }
 };
 
-const hideCombo = async (id) => {
-    assertValidId(id);
-    const combo = await ComboRepository.deactivateById(id);
-    if (!combo) throw new AppError("Không tìm thấy combo", 404);
-    return combo;
+export const deleteCombo = async (id) => {
+  const combo = await repo.findById(id);
+  if (!combo) throw new ComboServiceError(404, "Không tìm thấy combo");
+  if (await repo.isUsedInBookings(combo._id)) {
+    throw new ComboServiceError(409, "Combo đã có trong đơn hàng nên không thể xóa. Hãy tắt combo (isActive = false) thay vì xóa.");
+  }
+  await repo.remove(combo);
+  return combo;
 };
-
-export default { listCombos, createCombo, updateCombo, hideCombo };

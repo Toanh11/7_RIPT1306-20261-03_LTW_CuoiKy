@@ -12,4 +12,8 @@ export const ticketService = {
     const { data } = await api.delete(`/bookings/my-tickets/${id}`);
     return data;
   },
+  cancelTicket: async (ticketId) => {
+    const { data } = await api.patch(`/tickets/${ticketId}/cancel`);
+    return data;
+  },
 };

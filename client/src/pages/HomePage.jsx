@@ -90,7 +90,10 @@ const content = (
       </section>
 
       <section id="movie-list" className="page-container section-block">
-                <div className="mb-6 flex flex-wrap items-end gap-3">
+          <div className="section-title">
+            <h2>{status === "comingSoon" ? "Phim sắp chiếu" : "Phim đang chiếu"}</h2>
+          </div>
+          <div className="mb-6 flex flex-wrap items-end gap-3">
           <div role="tablist" aria-label="Loại phim" className="movie-tabs">
             {TABS.map((tab) => (
               <button
