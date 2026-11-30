@@ -11,6 +11,9 @@ const bookingSlice = createSlice({
             if (i >= 0) state.selectedSeats.splice(i, 1);
             else if (state.selectedSeats.length < MAX_SEATS) state.selectedSeats.push(payload);
         },
+        setSeats(state, { payload }) {
+            state.selectedSeats = payload;
+        },
         removeSeats(state, { payload: ids }) {
             state.selectedSeats = state.selectedSeats.filter((s) => !ids.includes(s.seatId));
         },
@@ -20,5 +23,5 @@ const bookingSlice = createSlice({
     },
 });
 
-export const { toggleSeat, removeSeats, clearSeats } = bookingSlice.actions;
+export const { toggleSeat, setSeats, removeSeats, clearSeats } = bookingSlice.actions;
 export default bookingSlice.reducer;

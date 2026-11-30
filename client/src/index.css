@@ -678,3 +678,9 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
   gap: 14px;
 }
 .section-block:has(> .grid.items-start) .aspect-\[16\/10\] { aspect-ratio: 2 / 1; }
+
+/* Trang đặt vé dùng màu trắng cố định của Tailwind: đổi sang biến theme khi ở giao diện sáng */
+:root[data-theme="light"] .section-block:has(> .grid.items-start) .border-white\/10 { border-color: var(--border); }
+:root[data-theme="light"] .section-block:has(> .grid.items-start) .bg-white\/5 { background-color: var(--surface-muted); }
+:root[data-theme="light"] .section-block:has(> .grid.items-start) .bg-white\/10 { background-color: rgb(0 0 0 / 6%); }
+:root[data-theme="light"] .section-block:has(> .grid.items-start) .text-neutral-400 { color: var(--text-muted); }

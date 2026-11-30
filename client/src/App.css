@@ -126,4 +126,4 @@ h3{margin:0}
 /* Form */
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:14px}
 
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){*:not(.spinner):not(.loading-spinner):not(.button__spinner){animation:none!important;transition:none!important;scroll-behavior:auto!important}}

@@ -32,7 +32,7 @@ const authLimiter = createLimiter({
 // Theo USER: mọi thao tác booking
 const bookingLimiter = createLimiter({
     windowMs: 60 * 1000,
-    limit: 60,
+    limit: 150,
     keyGenerator: userKey,
     message: "Bạn thao tác quá nhanh, vui lòng thử lại sau.",
 });
@@ -40,9 +40,9 @@ const bookingLimiter = createLimiter({
 // Theo USER: giữ ghế
 const seatHoldLimiter = createLimiter({
     windowMs: 60 * 1000,
-    limit: 10,
+    limit: 60,
     keyGenerator: userKey,
-    message: "Bạn giữ ghế quá nhiều lần, vui lòng thử lại sau.",
+    message: "Bạn chọn ghế quá nhanh, vui lòng thử lại sau.",
 });
 
 // Theo user nếu có token, không thì theo IP: sơ đồ ghế

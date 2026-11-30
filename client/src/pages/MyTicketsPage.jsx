@@ -43,8 +43,8 @@ const MyTicketsPage = () => {
   const [cancelLoading, setCancelLoading] = useState(false);
   const { showToast } = useToast();
 
-  const loadTickets = useCallback(async () => {
-    setLoading(true);
+  const loadTickets = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setError("");
     try {
       setResult(await ticketService.getMyTickets({ limit: 100 }));

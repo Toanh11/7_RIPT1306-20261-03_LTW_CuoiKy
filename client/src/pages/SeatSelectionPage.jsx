@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import SeatMap from "../components/SeatMap";
+import useCountdown from "../hooks/useCountdown";
 import useNotify from "../hooks/useNotify";
 import useSeatMap from "../hooks/useSeatMap";
-import { fetchShowtime, holdSeats } from "../services/bookingService";
-import { clearSeats, MAX_SEATS, removeSeats, toggleSeat } from "../store/bookingSlice";
+import { cancelBooking, fetchShowtime, syncSeats } from "../services/bookingService";
+import { clearSeats, MAX_SEATS, setSeats as setSelectedSeats } from "../store/bookingSlice";
 
 const HOLD_MINUTES = 5; // khớp SEAT_HOLD_DURATION_MS ở backend
 const fm = (n) => n.toLocaleString("vi-VN") + "₫";
@@ -17,18 +18,47 @@ const SeatSelectionPage = () => {
     const dispatch = useDispatch();
     const notify = useNotify();
 
-    const selected = useSelector((s) => s.booking.selectedSeats);
-    const { seats, loading, error, reload } = useSeatMap(showtimeId);
-    const [showtime, setShowtime] = useState(null);
-    const [submitting, setSubmitting] = useState(false);
+    const ownedRef = useRef(new Set()); // id ghế mình đang chọn, cho useSeatMap phân biệt sự kiện của chính mình
+    const { seats, myHold, loading, error, reload } = useSeatMap(showtimeId, ownedRef);
 
+    const selected = useSelector((s) => s.booking.selectedSeats);
     const selectedRef = useRef(selected);
     selectedRef.current = selected;
-    const submittingRef = useRef(false); // bỏ qua event realtime do chính mình giữ ghế
+    const selectedIds = useMemo(() => new Set(selected.map((s) => s.seatId)), [selected]);
+    ownedRef.current = selectedIds;
+    const total = useMemo(() => selected.reduce((sum, s) => sum + s.price, 0), [selected]);
 
-    // Vào trang thì bắt đầu sạch, rời trang thì bỏ chọn
+    const [showtime, setShowtime] = useState(null);
+    const [hold, setHold] = useState(null); // { bookingId, expiresAt (ms) } | null
+    const [syncing, setSyncing] = useState(false);
+    const holdRef = useRef(null);
+    holdRef.current = hold;
+    const syncingRef = useRef(false);
+    const dirtyRef = useRef(false);
+    const restoredRef = useRef(false);
+
+    // Lấy trạng thái từ server làm chuẩn: ghế của mình (is_mine) và hạn giữ
+    const adopt = useCallback(
+        (list, mine) => {
+            const mineSeats = list
+                .filter((s) => s.is_mine)
+                .map((s) => ({ seatId: String(s.seat_id), seatNumber: s.seat_number, price: s.price }));
+            selectedRef.current = mineSeats;
+            dispatch(setSelectedSeats(mineSeats));
+            setHold(
+                mine
+                    ? { bookingId: mine.booking_id, expiresAt: new Date(mine.hold_expires_at).getTime() }
+                    : null
+            );
+        },
+        [dispatch]
+    );
+
+    // Vào trang thì bắt đầu sạch; rời trang chỉ bỏ trạng thái hiển thị (ghế vẫn được giữ tới hết hạn)
     useEffect(() => {
+        restoredRef.current = false;
         dispatch(clearSeats());
+        setHold(null);
         let active = true;
         fetchShowtime(showtimeId).then((s) => active && setShowtime(s)).catch(() => {});
         return () => {
@@ -37,55 +67,97 @@ const SeatSelectionPage = () => {
         };
     }, [showtimeId, dispatch]);
 
-    // Ghế đang chọn mà bị người khác lấy (realtime hoặc sau khi nối lại): tự bỏ chọn và báo.
-    // Ghế do chính mình đang giữ (is_mine) vẫn hợp lệ.
+    // Lần tải đầu: khôi phục ghế đang giữ và đồng hồ (quay lại từ bước combo, F5...)
     useEffect(() => {
-        if (!seats.length || submittingRef.current) return;
-        const byId = new Map(seats.map((s) => [String(s.seat_id), s]));
-        const lost = selectedRef.current.filter((s) => {
-            const seat = byId.get(s.seatId);
-            return !seat || (seat.status !== "AVAILABLE" && !seat.is_mine);
-        });
-        if (!lost.length) return;
-        dispatch(removeSeats(lost.map((s) => s.seatId)));
-        notify.error(`Ghế ${lost.map((s) => s.seatNumber).join(", ")} vừa có người khác đặt, đã bỏ chọn`);
-    }, [seats, dispatch, notify]);
+        if (loading || restoredRef.current) return;
+        restoredRef.current = true;
+        adopt(seats, myHold);
+    }, [loading, seats, myHold, adopt]);
 
-    const selectedIds = useMemo(() => new Set(selected.map((s) => s.seatId)), [selected]);
-    const total = useMemo(() => selected.reduce((sum, s) => sum + s.price, 0), [selected]);
+    // Gửi danh sách ghế đang chọn lên server. Bấm liên tiếp thì gộp: chỉ một request chạy tại một thời điểm
+    const runSync = useCallback(async () => {
+        if (syncingRef.current) {
+            dirtyRef.current = true;
+            return;
+        }
+        syncingRef.current = true;
+        setSyncing(true);
+        try {
+            do {
+                dirtyRef.current = false;
+                const ids = selectedRef.current.map((s) => s.seatId);
+                const res = await syncSeats(showtimeId, ids);
+                setHold(
+                    res.data
+                        ? { bookingId: res.data._id, expiresAt: new Date(res.hold_expires_at).getTime() }
+                        : null
+                );
+            } while (dirtyRef.current);
+        } catch (e) {
+            // Ví dụ 409: "Ghế A1 đã có người đặt". Thay đổi bị từ chối, lấy lại trạng thái chuẩn từ server
+            notify.error(e.message);
+            dirtyRef.current = false;
+            const data = await reload();
+            if (data) adopt(data.seats, data.myHold);
+        } finally {
+            syncingRef.current = false;
+            setSyncing(false);
+        }
+    }, [showtimeId, notify, reload, adopt]);
 
     const onToggle = useCallback(
         (seat) => {
             if (seat.status !== "AVAILABLE" && !seat.is_mine) return;
             const id = String(seat.seat_id);
             const cur = selectedRef.current;
-            if (!cur.some((s) => s.seatId === id) && cur.length >= MAX_SEATS) {
-                notify.error(`Chỉ được chọn tối đa ${MAX_SEATS} ghế mỗi đơn`);
-                return;
+
+            let next;
+            if (cur.some((s) => s.seatId === id)) {
+                next = cur.filter((s) => s.seatId !== id);
+            } else {
+                if (cur.length >= MAX_SEATS) {
+                    notify.error(`Chỉ được chọn tối đa ${MAX_SEATS} ghế mỗi đơn`);
+                    return;
+                }
+                next = [...cur, { seatId: id, seatNumber: seat.seat_number, price: seat.price }];
             }
-            dispatch(toggleSeat({ seatId: id, seatNumber: seat.seat_number, price: seat.price }));
+
+            // Cập nhật giao diện ngay (optimistic), rồi đồng bộ lên server
+            selectedRef.current = next;
+            ownedRef.current = new Set(next.map((s) => s.seatId));
+            dispatch(setSelectedSeats(next));
+            runSync();
         },
-        [dispatch, notify]
+        [dispatch, notify, runSync]
     );
 
-    const handleContinue = async () => {
-        if (!selected.length || submittingRef.current) return;
-        submittingRef.current = true;
-        setSubmitting(true);
-        try {
-            const res = await holdSeats(showtimeId, selected.map((s) => s.seatId));
-            navigate(`/booking/${res.data._id}/combos`);
-        } catch (e) {
-            // e là ApiError: e.status, e.message, e.data (xem services/api.js)
-            if (e.status === 409 && e.data?.conflictSeats?.length) {
-                dispatch(removeSeats(e.data.conflictSeats.map((s) => String(s.seatId))));
-            }
-            notify.error(e.message); // 409: "Ghế A1, A2 đã có người đặt, vui lòng chọn ghế khác"
-            submittingRef.current = false;
-            setSubmitting(false);
-            reload();
-        }
+    const clearAll = () => {
+        selectedRef.current = [];
+        ownedRef.current = new Set();
+        dispatch(clearSeats());
+        runSync();
     };
+
+    // Hết giờ: bỏ chọn, nhả ghế phía server (best-effort) và tải lại sơ đồ
+    const left = useCountdown(hold?.expiresAt ?? null, () => {
+        const bookingId = holdRef.current?.bookingId;
+        selectedRef.current = [];
+        ownedRef.current = new Set();
+        dispatch(clearSeats());
+        setHold(null);
+        if (bookingId) cancelBooking(bookingId).catch(() => {});
+        notify.error("Hết thời gian giữ ghế, ghế đã được nhả");
+        reload();
+    });
+
+    const handleContinue = () => {
+        if (!hold || !selected.length || syncing) return;
+        navigate(`/booking/${hold.bookingId}/combos`);
+    };
+
+    const showTimer = hold && left != null;
+    const mm = showTimer ? String(Math.floor(left / 60)) : "";
+    const ss = showTimer ? String(left % 60).padStart(2, "0") : "";
 
     if (loading) return <p className="page-container py-20 text-center text-neutral-400">Đang tải sơ đồ ghế…</p>;
 
@@ -131,7 +203,18 @@ const SeatSelectionPage = () => {
                 </div>
 
                 <aside className="sticky top-24 rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-                    <b>Chi tiết đặt vé</b>
+                    <div className="flex items-center justify-between">
+                        <b>Chi tiết đặt vé</b>
+                        {showTimer && (
+                            <span
+                                className={`rounded-full px-3 py-0.5 font-bold tabular-nums ${
+                                    left <= 60 ? "bg-red-600/30 text-red-300" : "bg-red-600/15 text-red-400"
+                                }`}
+                            >
+                                {mm}:{ss}
+                            </span>
+                        )}
+                    </div>
                     <hr className="my-3 border-white/10" />
 
                     <div className="flex justify-between">
@@ -149,6 +232,15 @@ const SeatSelectionPage = () => {
                             <small className="italic text-neutral-400">Chưa chọn ghế nào</small>
                         )}
                     </div>
+                    {selected.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={clearAll}
+                            className="mt-2 text-xs text-neutral-400 underline-offset-2 hover:text-red-400 hover:underline"
+                        >
+                            Bỏ chọn tất cả
+                        </button>
+                    )}
                     <hr className="my-3 border-white/10" />
 
                     <div className="flex items-center justify-between">
@@ -158,13 +250,15 @@ const SeatSelectionPage = () => {
                     <button
                         type="button"
                         onClick={handleContinue}
-                        disabled={!selected.length || submitting}
+                        disabled={!selected.length || !hold || syncing}
                         className="mt-4 w-full rounded-xl bg-gradient-to-b from-red-500 to-red-700 py-2.5 font-semibold text-white shadow-lg shadow-red-600/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                        {submitting ? "Đang giữ ghế…" : "Tiếp tục chọn Bắp & Nước →"}
+                        {syncing ? "Đang giữ ghế…" : "Tiếp tục chọn Bắp & Nước →"}
                     </button>
                     <p className="mt-2 text-center text-xs text-neutral-400">
-                        Ghế được giữ {HOLD_MINUTES} phút kể từ khi bạn bấm tiếp tục
+                        {hold
+                            ? "Ghế đang được giữ cho bạn, hết giờ ghế sẽ tự nhả"
+                            : `Ghế được giữ ${HOLD_MINUTES} phút ngay khi bạn chọn`}
                     </p>
                 </aside>
             </div>

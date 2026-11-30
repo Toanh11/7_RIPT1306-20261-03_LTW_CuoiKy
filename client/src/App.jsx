@@ -18,7 +18,7 @@ import VoucherListPage from "./pages/admin/VoucherListPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminShowtimesPage from "./pages/AdminShowtimesPage";
 import SeatSelectionPage from "./pages/SeatSelectionPage";
-import BookingPage from "./pages/BookingPage";
+import BookingCheckoutPage from "./pages/BookingCheckoutPage";
 import AdminStatsPage from "./pages/AdminStatsPage";
 import { useAuth } from "./context/AuthContext";
 import AdminCombosPage from "./pages/AdminCombosPage";
@@ -55,8 +55,8 @@ const App = () => (
         element={<ProtectedRoute customerOnly><SeatSelectionPage /></ProtectedRoute>}
       />
       <Route
-        path="booking/:bookingId/combos"
-        element={<ProtectedRoute customerOnly><BookingPage /></ProtectedRoute>}
+        path="booking/:bookingId/:step"
+        element={<ProtectedRoute customerOnly><BookingCheckoutPage /></ProtectedRoute>}
       />
       <Route
         path="admin"
