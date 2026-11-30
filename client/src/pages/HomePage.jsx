@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { useFetch } from "../hooks/useFetch";
 import { movieService } from "../services";
 import MovieGrid from "../components/MovieGrid";
@@ -8,6 +7,9 @@ import FilterBar from "../components/FilterBar";
 import Pagination from "../components/Pagination";
 import AsyncContent from "../components/AsyncContent";
 import EmptyState from "../components/EmptyState";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { ArrowRight } from "lucide-react";
 
 const TABS = [
   { value: "nowShowing", label: "Đang chiếu" },
@@ -15,9 +17,9 @@ const TABS = [
 ];
 const PAGE_SIZE = 8; // 4 cột x 2 hàng
 
-const HomePage = () => {
+const HomeContent = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [resetKey, setResetKey] = useState(0); // đổi để dựng lại ô tìm kiếm khi bấm "Xóa bộ lọc"
+  const [resetKey, setResetKey] = useState(0);
 
   const status = searchParams.get("status") === "comingSoon" ? "comingSoon" : "nowShowing";
   const search = searchParams.get("search") ?? "";
@@ -85,7 +87,7 @@ const content = (
           <span className="eyebrow">TRẢI NGHIỆM ĐIỆN ẢNH</span>
           <h1>Xem phim đỉnh,<br /><span>đặt vé trong 30 giây</span></h1>
           <p>Chọn phim, chọn suất, chọn ghế yêu thích — mọi thứ gọn gàng trên một màn hình.</p>
-          <a className="button button--primary" href="#movie-list">Đặt vé ngay →</a>
+          <a className="button button--primary" href="#movie-list">Đặt vé ngay <ArrowRight className="icon" size={16} /></a>
         </div>
       </section>
 
@@ -118,6 +120,13 @@ const content = (
       </section>
     </>
   );
+};
+
+// Admin không dùng trang chủ khách: đưa về khu quản trị (kể cả khi bấm Quay lại)
+const HomePage = () => {
+  const { user } = useAuth();
+  if (user?.role === "admin") return <Navigate to="/admin" replace />;
+  return <HomeContent />;
 };
 
 export default HomePage;

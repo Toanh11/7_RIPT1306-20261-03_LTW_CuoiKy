@@ -1,4 +1,5 @@
 import { fm } from "./format";
+import { ArrowLeft, Popcorn } from "lucide-react";
 
 const QtyBtn = ({ children, ...props }) => (
   <button
@@ -25,7 +26,7 @@ const ComboStep = ({ combos, qty, onChange, onChangeSeats, busy }) => (
                 disabled={busy}
                 className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm transition hover:border-red-400 disabled:opacity-40"
             >
-                ← Đổi ghế
+                <ArrowLeft className="icon" size={16} /> Đổi ghế
             </button>
             </div>
 
@@ -46,7 +47,7 @@ const ComboStep = ({ combos, qty, onChange, onChangeSeats, busy }) => (
                             {c.imageUrl ? (
                             <img src={c.imageUrl} alt={c.name} className="aspect-[16/10] w-full rounded-xl object-cover" />
                             ) : (
-                            <div className="grid aspect-[16/10] w-full place-items-center rounded-xl bg-white/10 text-5xl">🍿</div>
+                            <div className="grid aspect-[16/10] w-full place-items-center rounded-xl bg-white/10 text-neutral-400"><Popcorn size={40} strokeWidth={1.5} /></div>
                             )}
                             <div>
                             <b>{c.name}</b>

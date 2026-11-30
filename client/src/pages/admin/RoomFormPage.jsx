@@ -5,6 +5,7 @@ import FormInput from "../../components/FormInput";
 import Spinner from "../../components/Spinner";
 import { useToast } from "../../components/Toast";
 import { roomService } from "../../services/roomService";
+import { ArrowLeft } from "lucide-react";
 
 const initialForm = { name: "", rows: "8", seatsPerRow: "10", vipRows: [], isActive: true };
 
@@ -109,7 +110,7 @@ const RoomFormPage = () => {
     <section className="admin-page">
       <div className="section-heading">
         <div><span className="eyebrow">CƠ SỞ VẬT CHẤT</span><h1>{id ? "Chỉnh sửa phòng" : "Thêm phòng chiếu"}</h1></div>
-        <Link className="button button--ghost" to="/admin/rooms">← Danh sách phòng</Link>
+        <Link className="button button--ghost" to="/admin/rooms"><ArrowLeft className="icon" size={16} /> Danh sách phòng</Link>
       </div>
       {error && <div className="inline-error" role="alert">{error}</div>}
       <div className="room-editor">

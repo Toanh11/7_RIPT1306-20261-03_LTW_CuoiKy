@@ -6,6 +6,7 @@ import useNotify from "../hooks/useNotify";
 import useSeatMap from "../hooks/useSeatMap";
 import { fetchShowtime, holdSeats } from "../services/bookingService";
 import { clearSeats, MAX_SEATS, removeSeats, toggleSeat } from "../store/bookingSlice";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 const HOLD_MINUTES = 5; // khớp SEAT_HOLD_DURATION_MS ở backend
 const fm = (n) => n.toLocaleString("vi-VN") + "₫";
@@ -99,7 +100,7 @@ const SeatSelectionPage = () => {
                     onClick={() => navigate(-1)}
                     className="mt-4 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm transition hover:border-red-400"
                 >
-                    ← Quay lại
+                    <ArrowLeft className="icon" size={16} /> Quay lại
                 </button>
             </div>
         );
@@ -161,7 +162,7 @@ const SeatSelectionPage = () => {
                         disabled={!selected.length || submitting}
                         className="mt-4 w-full rounded-xl bg-gradient-to-b from-red-500 to-red-700 py-2.5 font-semibold text-white shadow-lg shadow-red-600/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                        {submitting ? "Đang giữ ghế…" : "Tiếp tục chọn Bắp & Nước →"}
+                        {submitting ? "Đang giữ ghế…" : <>Tiếp tục chọn Bắp &amp; Nước <ArrowRight className="icon" size={16} /></>}
                     </button>
                     <p className="mt-2 text-center text-xs text-neutral-400">
                         Ghế được giữ {HOLD_MINUTES} phút kể từ khi bạn bấm tiếp tục

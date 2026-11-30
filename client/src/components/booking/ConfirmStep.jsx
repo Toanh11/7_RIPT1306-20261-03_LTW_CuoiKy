@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { fm } from "./format";
+import { ArrowLeft, Check } from "lucide-react";
 
 const voucherLabel = (v) =>
   v.discountType === "percent"
@@ -44,7 +45,7 @@ const ConfirmStep = ({
           disabled={busy}
           className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm transition hover:border-red-400 disabled:opacity-40"
         >
-          ← Quay lại
+          <ArrowLeft className="icon" size={16} /> Quay lại
         </button>
       </div>
 
@@ -151,7 +152,7 @@ const ConfirmStep = ({
                   {new Date(v.endDate).toLocaleDateString("vi-VN")}
                 </div>
                 {ok ? (
-                  <small className="text-green-400">✓ Đủ điều kiện áp dụng</small>
+                  <small className="text-green-400"><Check className="icon" size={14} /> Đủ điều kiện áp dụng</small>
                 ) : (
                   <small className="text-red-400">
                     Mua thêm {fm(v.minOrderAmount - subtotal)} để sử dụng

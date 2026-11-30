@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import { Clock, X } from "lucide-react";
 
 const TYPE_STYLE = {
     normal: "border-blue-500",
@@ -32,7 +33,7 @@ const Seat = memo(function Seat({ seat, selected, onToggle }) {
             onClick={() => onToggle(seat)}
             className={`h-8 w-9 rounded-t-xl rounded-b-md border text-[10px] transition ${cls}`}
         >
-            {sold ? "✕" : held ? "◷" : seat.seat_number}
+            {sold ? <X size={14} strokeWidth={2} /> : held ? <Clock size={14} strokeWidth={2} /> : seat.seat_number}
         </button>
     );
 });

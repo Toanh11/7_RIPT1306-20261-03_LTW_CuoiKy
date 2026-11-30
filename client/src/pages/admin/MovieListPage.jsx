@@ -7,6 +7,7 @@ import FormInput from "../../components/FormInput";
 import Spinner from "../../components/Spinner";
 import { useToast } from "../../components/Toast";
 import { movieService } from "../../services/movieService";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const MovieListPage = () => {
   const [movies, setMovies] = useState([]);
@@ -95,9 +96,9 @@ const MovieListPage = () => {
             </table>
           </div>
           <div className="pagination">
-            <Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>← Trước</Button>
+            <Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><ChevronLeft className="icon" size={16} /> Trước</Button>
             <span>Trang {page} / {pages}</span>
-            <Button variant="outline" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>Sau →</Button>
+            <Button variant="outline" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>Sau <ChevronRight className="icon" size={16} /></Button>
           </div>
         </>
       )}
