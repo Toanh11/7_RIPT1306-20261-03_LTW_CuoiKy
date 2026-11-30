@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import ComboStep from "../components/checkout/ComboStep";
-import ConfirmStep from "../components/checkout/ConfirmStep";
-import OrderSummary from "../components/checkout/OrderSummary";
-import StepIndicator from "../components/checkout/StepIndicator";
-import useCountdownTo from "../hooks/useCountdownTo";
+import ComboStep from "../components/booking/ComboStep";
+import ConfirmStep from "../components/booking/ConfirmStep";
+import OrderSummary from "../components/booking/OrderSummary";
+import StepIndicator from "../components/booking/StepIndicator";
+import useCountdownTo from "../hooks/useCountdown";
 import useNotify from "../hooks/useNotify";
 import { useAuth } from "../context/AuthContext";
-import { validateRecipient } from "../components/checkout/recipient";
+import { validateRecipient } from "../components/booking/recipient";
 import {
   applyVoucher,
   cancelBooking,
@@ -26,6 +26,7 @@ import { ArrowRight } from "lucide-react";
 
 const STEP_NO = { combos: 2, confirm: 3 };
 const MAX_COMBO_QTY = 10;
+const FIELD_MAP = { customerName: "name", customerContact: "contact" };
 
 const BookingCheckoutPage = () => {
     const { bookingId, step } = useParams();
@@ -150,7 +151,16 @@ const BookingCheckoutPage = () => {
       .filter((c) => qty[c._id] > 0)
       .map((c) => ({ key: c._id, name: c.name, quantity: qty[c._id], amount: c.price * qty[c._id] }));
     const comboAmount = lines.reduce((sum, l) => sum + l.amount, 0);
-    return { lines, comboAmount, discount: 0, voucherCode: null, total: booking.ticketAmount + comboAmount };
+    // Voucher chỉ được server tính lại khi lưu combo, nên chỉ giữ giảm giá khi combo chưa đổi
+    const unchanged = comboAmount === booking.comboAmount;
+    const discount = unchanged ? booking.discountAmount : 0;
+    return {
+      lines,
+      comboAmount,
+      discount,
+      voucherCode: unchanged ? booking.voucherCode : null,
+      total: Math.max(0, booking.ticketAmount + comboAmount - discount),
+    };
   }, [booking, step, catalog, qty]);
 
   const changeQty = (id, delta) => {
@@ -261,14 +271,34 @@ const BookingCheckoutPage = () => {
             navigate("/my-tickets", { replace: true });
         } 
         catch (e) {
-            setBusy(false);
-            await fail(e);
+          setBusy(false);
+          if (e.status === 400 && e.errors?.length) {
+              setRecipientErrors(
+                  Object.fromEntries(e.errors.map(({ field, message }) => [FIELD_MAP[field] ?? field, message]))
+              );
+              notify.error(e.message);
+              return;
+          }
+          await fail(e);
         }
     };
 
   // Mọi hook đã gọi xong ở trên, từ đây mới được return sớm
   if (!STEP_NO[step]) return <Navigate to={`/booking/${bookingId}/combos`} replace />;
-  if (error) return <p className="page-container py-20 text-center text-red-400">{error}</p>;
+  if (error) {
+    return (
+      <div className="page-container py-20 text-center">
+        <p className="text-red-400">{error}</p>
+        <button
+          type="button"
+          onClick={load}
+          className="mt-4 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm transition hover:border-red-400"
+        >
+          Thử lại
+        </button>
+      </div>
+    );
+  }
   if (!booking || !view) {
     return <p className="page-container py-20 text-center text-neutral-400">Đang tải đơn đặt vé…</p>;
   }

@@ -12,14 +12,12 @@ export const holdSeatsSchema = Joi.object({
     showtimeId: objectId.required().label("Mã suất chiếu"),
     seatIds: Joi.array()
         .items(objectId.label("Mã ghế"))
-        .min(1)
         .max(MAX_SEATS_PER_BOOKING)
         .unique(sameId)
         .required()
         .label("Danh sách ghế")
         .messages({
             "array.base": "{{#label}} không hợp lệ",
-            "array.min": "Vui lòng chọn ít nhất {{#limit}} ghế",
             "array.max": `Chỉ được chọn tối đa ${MAX_SEATS_PER_BOOKING} ghế`,
             "array.unique": "Danh sách ghế bị trùng",
         }),

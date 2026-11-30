@@ -1,0 +1,44 @@
+﻿diff --cc client/src/pages/SeatSelectionPage.jsx
+index 7310c08,46e04f4..0000000
+--- a/client/src/pages/SeatSelectionPage.jsx
++++ b/client/src/pages/SeatSelectionPage.jsx
+@@@ -2,11 -2,11 +2,17 @@@ import { useCallback, useEffect, useMem
+  import { useDispatch, useSelector } from "react-redux";
+  import { useNavigate, useParams } from "react-router-dom";
+  import SeatMap from "../components/SeatMap";
++ import useCountdown from "../hooks/useCountdown";
+  import useNotify from "../hooks/useNotify";
+  import useSeatMap from "../hooks/useSeatMap";
+++<<<<<<< HEAD
+ +import { fetchShowtime, holdSeats } from "../services/bookingService";
+ +import { clearSeats, MAX_SEATS, removeSeats, toggleSeat } from "../store/bookingSlice";
+ +import { ArrowLeft, ArrowRight } from "lucide-react";
+++=======
++ import { cancelBooking, fetchShowtime, syncSeats } from "../services/bookingService";
++ import { clearSeats, MAX_SEATS, setSeats as setSelectedSeats } from "../store/bookingSlice";
+++>>>>>>> 7540c2c720ab6404360f9367563c6f7314c86d04
+  
+  const HOLD_MINUTES = 5; // khß╗¢p SEAT_HOLD_DURATION_MS ß╗ƒ backend
+  const fm = (n) => n.toLocaleString("vi-VN") + "Γé½";
+@@@ -159,13 -250,15 +256,19 @@@ const SeatSelectionPage = () => 
+                      <button
+                          type="button"
+                          onClick={handleContinue}
+-                         disabled={!selected.length || submitting}
++                         disabled={!selected.length || !hold || syncing}
+                          className="mt-4 w-full rounded-xl bg-gradient-to-b from-red-500 to-red-700 py-2.5 font-semibold text-white shadow-lg shadow-red-600/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+++<<<<<<< HEAD
+ +                        {submitting ? "─Éang giß╗» ghß║┐ΓÇª" : <>Tiß║┐p tß╗Ñc chß╗ìn Bß║»p &amp; N╞░ß╗¢c <ArrowRight className="icon" size={16} /></>}
+++=======
++                         {syncing ? "─Éang giß╗» ghß║┐ΓÇª" : "Tiß║┐p tß╗Ñc chß╗ìn Bß║»p & N╞░ß╗¢c ΓåÆ"}
+++>>>>>>> 7540c2c720ab6404360f9367563c6f7314c86d04
+                      </button>
+                      <p className="mt-2 text-center text-xs text-neutral-400">
+-                         Ghß║┐ ─æ╞░ß╗úc giß╗» {HOLD_MINUTES} ph├║t kß╗â tß╗½ khi bß║ín bß║Ñm tiß║┐p tß╗Ñc
++                         {hold
++                             ? "Ghß║┐ ─æang ─æ╞░ß╗úc giß╗» cho bß║ín, hß║┐t giß╗¥ ghß║┐ sß║╜ tß╗▒ nhß║ú"
++                             : `Ghß║┐ ─æ╞░ß╗úc giß╗» ${HOLD_MINUTES} ph├║t ngay khi bß║ín chß╗ìn`}
+                      </p>
+                  </aside>
+              </div>

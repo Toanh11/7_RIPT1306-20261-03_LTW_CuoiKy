@@ -5,6 +5,7 @@ const exists = async ({ voucherId, userId, session }) => {
   return VoucherUsage.exists({ voucherId, userId }).session(session ?? null);
 };
 
+// Tên cũ mà booking.service.js đang gọi
 const hasUserUsed = exists;
 
 const create = async ({ voucherId, userId, bookingId, session }) => {
@@ -12,11 +13,8 @@ const create = async ({ voucherId, userId, bookingId, session }) => {
   return usage;
 };
 
-
-const findVoucherIdsByUser = async (userId) => {
-  const rows = await VoucherUsage.find({ userId }).select("voucherId").lean();
-  return rows.map(({ voucherId }) => voucherId);
-};
+// Danh sách voucherId mà user đã dùng (để ẩn khỏi danh sách "mã khả dụng")
+const findVoucherIdsByUser = (userId) => VoucherUsage.distinct("voucherId", { userId });
 
 const findByBookingIds = async (bookingIds, session) => {
   return VoucherUsage.find({ bookingId: { $in: bookingIds } })

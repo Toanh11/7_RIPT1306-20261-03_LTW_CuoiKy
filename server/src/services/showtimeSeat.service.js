@@ -63,7 +63,22 @@ const getSeatMap = async ({ showtimeId, userId }) => {
         })
         .sort((a, b) => a.seat_row - b.seat_row || a.seat_col - b.seat_col);
 
-    return { showtime_id: showtimeId, summary, seats };
+    let myHold = null;
+    if (userId) {
+        const [hold] = await BookingRepository.findActivePendingByUserAndShowtime({
+            userId,
+            showtimeId,
+            since: new Date(Date.now() - SEAT_HOLD_DURATION_MS),
+        });
+        if (hold) {
+            myHold = {
+                booking_id: hold._id,
+                hold_expires_at: new Date(hold.createdAt.getTime() + SEAT_HOLD_DURATION_MS),
+            };
+        }
+    }
+
+    return { showtime_id: showtimeId, summary, seats, my_hold: myHold };
 };
 
 // 2. Ghế của một booking (màn hình chọn combo)

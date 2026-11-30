@@ -7,8 +7,7 @@ const adminLinks = [
   { to: "/admin/showtimes", label: "Suất chiếu", icon: "" },
   { to: "/admin/combos", label: "Combo", icon: "" },
   { to: "/admin/vouchers", label: "Mã giảm giá", icon: "" },
-  { to: "/admin/check-in", label: "Check-in vé", icon: "", disabled: true },
-  
+  { to: "/admin/check-in", label: "Check-in vé", icon: "" },
 ];
 
 const AdminLayout = () => (
@@ -19,14 +18,14 @@ const AdminLayout = () => (
         <h1>Quản trị</h1>
       </div>
       <nav className="admin-nav" aria-label="Điều hướng quản trị">
-        {adminLinks.map(({ to, label, icon, disabled }) => (
-          disabled
-            ? <span className="admin-nav__item admin-nav__item--disabled" key={to} title="Chưa triển khai trong phần TV1">
-              <span aria-hidden="true">{icon}</span>{label}<small>Sắp có</small>
-            </span>
-            : <NavLink className={({ isActive }) => `admin-nav__item${isActive ? " is-active" : ""}`} to={to} end={to === "/admin"} key={to}>
-              <span aria-hidden="true">{icon}</span>{label}
-            </NavLink>
+        {adminLinks.map(({ to, label, icon }) => (
+          <NavLink
+            className={({ isActive }) => `admin-nav__item${isActive ? " is-active" : ""}`}
+            to={to}
+            key={to}
+          >
+            <span aria-hidden="true">{icon}</span>{label}
+          </NavLink>
         ))}
       </nav>
     </aside>

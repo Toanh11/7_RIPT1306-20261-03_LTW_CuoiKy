@@ -1,8 +1,7 @@
 import { useState } from "react";
 
-// Thêm ảnh bảng giá vào client/public/images/ rồi khai báo ở đây, ví dụ "/images/gia-ve-2d.png"
 const PRICE_IMAGES = [
-  { src: "/images/gia-ve.png", alt: "Bảng giá vé xem phim" },
+  { src: "/gia-ve.png", alt: "Bảng giá vé xem phim" },
 ];
 
 const PriceImage = ({ src, alt }) => {

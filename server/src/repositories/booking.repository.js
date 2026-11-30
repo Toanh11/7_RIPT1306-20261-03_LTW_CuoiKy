@@ -19,16 +19,15 @@ const countActivePending = async ({ userId, since, session }) => {
 };
 
 // Các booking PENDING còn đang giữ ghế của user ở một suất chiếu
-const findActivePendingByUserAndShowtime = async ({ userId, showtimeId, since, session }) => {
-    return Booking.find({
+const findActivePendingByUserAndShowtime = ({ userId, showtimeId, since, session }) =>
+    Booking.find({
         userId,
         showtimeId,
         status: "PENDING",
         createdAt: { $gt: since },
     })
-        .select("_id")
+        .sort({ createdAt: -1 })
         .session(session);
-};
 
 // Cập nhật combo / voucher / tổng tiền của booking PENDING
 const updatePricing = async ({ bookingId, userId, fields, session }) => {

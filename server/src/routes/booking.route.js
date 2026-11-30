@@ -23,7 +23,7 @@ const bookingParams = validate(bookingIdParamsSchema, "params");
 router.get("/my-tickets", BookingController.getMyTickets);
 router.delete("/my-tickets/:id", validate(idParamsSchema, "params"), BookingController.cancelMyTickets);
 router.get("/:bookingId", bookingParams, BookingController.getBooking);
-router.post("/hold", seatHoldLimiter, validate(holdSeatsSchema), BookingController.holdSeats);
+router.put("/hold", seatHoldLimiter, validate(holdSeatsSchema), BookingController.syncSeats);
 router.get("/:bookingId/seats", bookingParams, BookingController.getBookingSeats);
 router.put("/:bookingId/combos", bookingParams, validate(setCombosSchema), BookingController.setCombos);
 router.post("/:bookingId/voucher", bookingParams, validate(applyVoucherSchema), BookingController.applyVoucher);

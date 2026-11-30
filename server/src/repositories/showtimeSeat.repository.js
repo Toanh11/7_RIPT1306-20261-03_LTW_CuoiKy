@@ -87,8 +87,8 @@ const cancelByShowtime = (showtimeId, session) =>
         { session }
     );
 
-// Atomic Update: giữ nhiều ghế
-const lockSeats = ({ showtimeId, seatIds, userId, bookingId, session }) => {
+// Atomic Update: giữ nhiều ghế. lockedUntil = hạn của booking (không gia hạn khi thêm ghế)
+const lockSeats = ({ showtimeId, seatIds, userId, bookingId, lockedUntil, session }) => {
     const now = new Date();
     return showtimeSeat.updateMany(
         {
@@ -103,13 +103,25 @@ const lockSeats = ({ showtimeId, seatIds, userId, bookingId, session }) => {
             $set: {
                 status: "LOCKED",
                 lockedBy: userId,
-                lockedUntil: new Date(now.getTime() + SEAT_HOLD_DURATION_MS),
+                lockedUntil: lockedUntil ?? new Date(now.getTime() + SEAT_HOLD_DURATION_MS),
                 bookingId,
             },
         },
         { session }
     );
 };
+
+// Ghế đang gắn với booking (dùng khi đồng bộ lựa chọn ghế)
+const findSeatsOfBooking = (bookingId, session) =>
+    showtimeSeat.find({ bookingId }).select("seatId price").session(session).lean();
+
+// Nhả một số ghế của booking (bỏ chọn)
+const releaseSeatsByIds = ({ bookingId, seatIds, session }) =>
+    showtimeSeat.updateMany(
+        { bookingId, seatId: { $in: seatIds }, status: "LOCKED" },
+        { $set: RELEASED },
+        { session }
+    );
 
 const confirmSeats = ({ bookingId, userId, session }) =>
     showtimeSeat.updateMany(
@@ -182,4 +194,6 @@ export default {
     releaseBookedSeats,
     releaseBookedSeat,
     releaseExpiredSeatsWithRefs,
+    releaseSeatsByIds,
+    findSeatsOfBooking,
 };
