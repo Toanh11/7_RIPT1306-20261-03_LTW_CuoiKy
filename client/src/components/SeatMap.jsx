@@ -7,11 +7,14 @@ const TYPE_STYLE = {
 
 const Seat = memo(function Seat({ seat, selected, onToggle }) {
     const sold = seat.status === "BOOKED" || seat.status === "CANCELLED";
-    // Ghế đang bị khóa (kể cả do chính bạn giữ ở đơn khác) đều không chọn được
-    const held = seat.status === "LOCKED";
+    // Ghế của chính bạn (đơn đang chờ) vẫn chọn lại được; chỉ ghế người khác giữ mới bị khóa
+    const mine = seat.status === "LOCKED" && seat.is_mine;
+    const held = seat.status === "LOCKED" && !seat.is_mine;
     const disabled = sold || held;
+    const typeCls = TYPE_STYLE[seat.seat_type] ?? TYPE_STYLE.normal;
 
-    let cls = `${TYPE_STYLE[seat.seat_type] ?? TYPE_STYLE.normal} bg-white/5 text-neutral-400 hover:-translate-y-0.5 hover:border-red-400`;
+    let cls = `${typeCls} bg-white/5 text-neutral-400 hover:-translate-y-0.5 hover:border-red-400`;
+    if (mine) cls = `${typeCls} bg-red-500/15 ring-1 ring-red-400/60 hover:-translate-y-0.5`;
     if (selected) cls = "border-transparent bg-gradient-to-b from-red-400 to-red-600 text-white scale-110 shadow-lg shadow-red-600/40";
     if (held) cls = "border-white/10 bg-white/10 text-neutral-500 cursor-not-allowed";
     if (sold) cls = "border-white/10 bg-white/10 opacity-50 cursor-not-allowed";
@@ -19,7 +22,9 @@ const Seat = memo(function Seat({ seat, selected, onToggle }) {
     const title = sold
         ? `${seat.seat_number} · Đã đặt`
         : held
-        ? `${seat.seat_number} · ${seat.is_mine ? "Bạn đang giữ ở đơn chưa hoàn tất" : "Đang có người giữ"}`
+        ? `${seat.seat_number} · Đang có người giữ`
+        : mine
+        ? `${seat.seat_number} · Bạn đang giữ, chọn lại để tiếp tục đặt`
         : `${seat.seat_number} · ${seat.price.toLocaleString("vi-VN")}₫`;
 
     return (

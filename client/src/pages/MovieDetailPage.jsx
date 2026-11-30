@@ -143,6 +143,9 @@ const MovieDetailPage = () => {
                       onClick={() => navigate(`/showtimes/${showtime._id}/seats`)}
                     >
                       {formatTime(showtime.startTime)}
+                      {showtime.roomId?.name && (
+                        <small className="block text-[11px] font-normal opacity-70">{showtime.roomId.name}</small>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -156,7 +159,7 @@ const MovieDetailPage = () => {
         <Modal title={`Trailer: ${movie.title}`} wide onClose={() => setTrailerOpen(false)}>
           <div className="movie-trailer">
             <iframe
-              src={`https://www.youtube-nocookie.com/embed/${movie.youtubeId}?autoplay=1`}
+              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(movie.youtubeId)}?autoplay=1`}
               title={`Trailer ${movie.title}`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen

@@ -4,18 +4,19 @@ import ShowtimeSeatService from "../services/showtimeSeat.service.js";
 // Express 5 tự chuyển lỗi của handler async sang errorHandler, không cần try/catch
 const ctx = (req) => ({ bookingId: req.params.bookingId, userId: req.user._id });
 
-const holdSeats = async (req, res) => {
+const syncSeats = async (req, res) => {
     const { showtimeId, seatIds } = req.body ?? {};
-    const result = await BookingService.holdSeats({
+    const result = await BookingService.syncSeats({
         userId: req.user._id,
         showtimeId,
         seatIds,
     });
-    return res.status(201).json({
+    return res.status(200).json({
         success: true,
         message: result.message,
-        data: result.booking,
+        data: result.booking, // null khi đã bỏ chọn hết
         hold_expires_at: result.hold_expires_at,
+        seat_ids: result.seat_ids,
     });
 };
 
@@ -77,7 +78,7 @@ const cancelMyTickets = async (req, res) => {
 };
 
 const BookingController = {
-    holdSeats,
+    syncSeats,
     getBookingSeats,
     getBooking,
     setCombos,
