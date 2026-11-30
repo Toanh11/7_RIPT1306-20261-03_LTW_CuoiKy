@@ -5,6 +5,7 @@ import SeatMap from "../components/SeatMap";
 import useCountdown from "../hooks/useCountdown";
 import useNotify from "../hooks/useNotify";
 import useSeatMap from "../hooks/useSeatMap";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { cancelBooking, fetchShowtime, syncSeats } from "../services/bookingService";
 import { clearSeats, MAX_SEATS, setSeats as setSelectedSeats } from "../store/bookingSlice";
 
@@ -171,7 +172,7 @@ const SeatSelectionPage = () => {
                     onClick={() => navigate(-1)}
                     className="mt-4 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm transition hover:border-red-400"
                 >
-                    ← Quay lại
+                    <ArrowLeft className="icon" size={16} /> Quay lại
                 </button>
             </div>
         );
@@ -253,7 +254,7 @@ const SeatSelectionPage = () => {
                         disabled={!selected.length || !hold || syncing}
                         className="mt-4 w-full rounded-xl bg-gradient-to-b from-red-500 to-red-700 py-2.5 font-semibold text-white shadow-lg shadow-red-600/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                        {syncing ? "Đang giữ ghế…" : "Tiếp tục chọn Bắp & Nước →"}
+                        {syncing ? "Đang giữ ghế…" : <>Tiếp tục chọn Bắp &amp; Nước <ArrowRight className="icon" size={16} /></>}
                     </button>
                     <p className="mt-2 text-center text-xs text-neutral-400">
                         {hold

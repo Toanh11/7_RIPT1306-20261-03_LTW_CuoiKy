@@ -11,7 +11,7 @@ import { useToast } from "../components/Toast";
 const money = (amount) => `${Number(amount).toLocaleString("vi-VN")}₫`;
 
 const AdminCombosPage = () => {
-  const combosQuery = useFetch((config) => comboService.getCombos({ includeInactive: "true" }, config), []);
+  const combosQuery = useFetch((config) => comboService.getCombos({ all: "true" }, config), []);
   const { showToast, showError } = useToast();
 
   const [form, setForm] = useState(null); // null | { combo: null } (thêm) | { combo } (sửa)

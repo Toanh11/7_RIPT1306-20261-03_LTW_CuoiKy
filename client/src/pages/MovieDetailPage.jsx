@@ -5,6 +5,7 @@ import { movieService, showtimeService } from "../services";
 import EmptyState from "../components/EmptyState";
 import AsyncContent from "../components/AsyncContent";
 import Modal from "../components/Modal";
+import { ArrowLeft, ArrowRight, Play } from "lucide-react";
 
 const formatTime = (value) => new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit",
@@ -81,7 +82,7 @@ const MovieDetailPage = () => {
     <div className="movie-detail">
       <section className="movie-hero" style={{ "--hero-bg": heroBackground }}>
         <div className="page-container movie-hero__inner">
-          <Link className="back-link" to="/">← Quay lại danh sách</Link>
+          <Link className="back-link" to="/"><ArrowLeft className="icon" size={16} /> Quay lại danh sách</Link>
           <div className="movie-detail__layout">
             <aside className="movie-detail__poster">
               {movie.posterUrl
@@ -105,12 +106,12 @@ const MovieDetailPage = () => {
               <div className="movie-detail__actions">
                 {description.length > 220 && (
                   <button type="button" className="link-button" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>
-                    {expanded ? "Thu gọn" : "Chi tiết nội dung →"}
+                    {expanded ? "Thu gọn" : <>Chi tiết nội dung <ArrowRight className="icon" size={16} /></>}
                   </button>
                 )}
                 {movie.youtubeId && (
                   <button type="button" className="trailer-button" onClick={() => setTrailerOpen(true)}>
-                    <span aria-hidden="true">▶</span> Xem trailer
+                    <Play className="icon" size={16} fill="currentColor" aria-hidden="true" /> Xem trailer
                   </button>
                 )}
               </div>

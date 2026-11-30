@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { Check } from "lucide-react";
 
 const STEPS = ["Chọn Ghế", "Bắp & Nước", "Xác Nhận"];
 
@@ -25,7 +26,7 @@ const StepIndicator = ({ current }) => (
                                     : "border-white/10 bg-white/5"
                             }`}
                         >
-                            {done ? "✓" : n}
+                            {done ? <Check size={14} strokeWidth={2.5} /> : n}
                         </b>
                         <span className={on ? "" : "hidden sm:inline"}>{label}</span>
                     </div>

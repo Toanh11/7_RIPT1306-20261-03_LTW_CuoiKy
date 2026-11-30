@@ -1,6 +1,7 @@
+import { TrendingDown, TrendingUp } from "lucide-react";
 const StatCard = ({ label, value, delta = null, hint = "so với kỳ trước" }) => {
   const trend = delta === null ? "flat" : delta > 0 ? "up" : delta < 0 ? "down" : "flat";
-  const arrow = { up: "▲ ", down: "▼ ", flat: "" }[trend];
+  const arrow = { up: <TrendingUp className="icon" size={14} />, down: <TrendingDown className="icon" size={14} />, flat: null }[trend];
   const text = delta === null ? "—" : `${delta > 0 ? "+" : ""}${delta.toFixed(1)}%`;
 
   return (
