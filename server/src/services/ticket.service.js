@@ -73,14 +73,22 @@ const normalizeTicketCode = (raw) => {
     return code;
 };
 
-// Trả về lý do vé không dùng được, hoặc null nếu hợp lệ
+// Lý do vé không vào cổng được. Mã trạng thái này cũng là thứ FE dùng để hiển thị
+const VERIFY_MESSAGES = {
+    used: "Vé đã được check-in",
+    cancelled: "Vé đã bị hủy",
+    showtime_cancelled: "Suất chiếu đã bị hủy",
+    ended: "Suất chiếu đã kết thúc",
+};
+
+// Trả về mã trạng thái không hợp lệ, hoặc null nếu vé hợp lệ
 const getVerifyIssue = (ticket) => {
-    if (ticket.status === "used") return "Vé đã được sử dụng";
-    if (ticket.status === "cancelled") return "Vé đã bị hủy";
+    if (ticket.status === "used") return "used";
+    if (ticket.status === "cancelled") return "cancelled";
 
     const showtime = ticket.showtimeId;
-    if (!showtime || showtime.status === "cancelled") return "Suất chiếu đã bị hủy";
-    if (new Date(showtime.endTime) <= new Date()) return "Suất chiếu đã kết thúc";
+    if (!showtime || showtime.status === "cancelled") return "showtime_cancelled";
+    if (new Date(showtime.endTime) <= new Date()) return "ended";
     return null;
 };
 
@@ -91,6 +99,8 @@ const toVerifyView = (ticket) => ({
     seatLabel: ticket.seatLabel,
     seatType: ticket.seatType,
     usedAt: ticket.usedAt,
+    checkInMethod: ticket.checkInMethod ?? null,
+    checkedInBy: ticket.usedBy?.name ?? null,
     movie: ticket.showtimeId?.movieId?.title ?? null,
     room: ticket.showtimeId?.roomId?.name ?? null,
     startTime: ticket.showtimeId?.startTime ?? null,
@@ -105,11 +115,16 @@ const lookupTicket = async ({ actor, ticketCode }) => {
     const ticket = await TicketRepository.findByCode(code);
     if (!ticket) throw new AppError("Không tìm thấy vé", 404);
 
-    const reason = getVerifyIssue(ticket);
-    return { valid: reason === null, reason, ticket: toVerifyView(ticket) };
+    const issue = getVerifyIssue(ticket);
+    return {
+        valid: issue === null,
+        state: issue ?? "valid",
+        reason: issue ? VERIFY_MESSAGES[issue] : null,
+        ticket: toVerifyView(ticket),
+    };
 };
 
-// Bước 2: xác nhận cho vào rạp
+// Bước 2: xác nhận cho vào rạp (valid -> used, chỉ thành công đúng một lần)
 const verifyTicket = async ({ actor, ticketCode, method = "code" }) => {
     assertAdmin(actor);
     if (!CHECK_IN_METHODS.includes(method)) {
@@ -120,21 +135,22 @@ const verifyTicket = async ({ actor, ticketCode, method = "code" }) => {
     const ticket = await TicketRepository.findByCode(code);
     if (!ticket) throw new AppError("Không tìm thấy vé", 404);
 
-    const reason = getVerifyIssue(ticket);
-    if (reason) throw new AppError(reason, 409);
+    const issue = getVerifyIssue(ticket);
+    if (issue) throw new AppError(VERIFY_MESSAGES[issue], 409);
 
     const updated = await TicketRepository.markUsed({
         ticketId: ticket._id,
         usedBy: actor._id,
         method,
     });
-    // Có người khác vừa soát cùng lúc
-    if (!updated) throw new AppError("Vé đã được sử dụng", 409);
+    // Có người khác vừa soát cùng lúc (hai máy quét cùng một vé)
+    if (!updated) throw new AppError(VERIFY_MESSAGES.used, 409);
 
+    const fresh = await TicketRepository.findByCode(code);
     return {
         success: true,
-        message: "Xác minh vé thành công",
-        ticket: toVerifyView({ ...ticket, status: updated.status, usedAt: updated.usedAt }),
+        message: "Check-in thành công",
+        ticket: toVerifyView(fresh),
     };
 };
 
