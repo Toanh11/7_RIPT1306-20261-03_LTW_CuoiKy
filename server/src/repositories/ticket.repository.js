@@ -47,7 +47,10 @@ const findOneByIdAndUser = async ({ ticketId, userId }) => {
 };
 
 const findByCode = async (ticketCode) => {
-    return Ticket.findOne({ ticketCode }).populate(showtimePopulate).lean();
+    return Ticket.findOne({ ticketCode })
+        .populate(showtimePopulate)
+        .populate({ path: "usedBy", select: "name" })
+        .lean();
 };
 
 // Soát vé : chỉ đổi valid -> used một lần duy nhất, ghi lại người soát
