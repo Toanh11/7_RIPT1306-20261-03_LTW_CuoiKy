@@ -312,7 +312,7 @@ const BookingCheckoutPage = () => {
           <h1 className="text-xl font-extrabold">{showtime?.movieId?.title ?? "Đặt vé"}</h1>
           {showtime && (
             <p className="text-sm text-neutral-400">
-              REDCINE · {showtime.roomId?.name} ·{" "}
+              ANT Cinema · {showtime.roomId?.name} ·{" "}
               {new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(
                 new Date(showtime.startTime)
               )}

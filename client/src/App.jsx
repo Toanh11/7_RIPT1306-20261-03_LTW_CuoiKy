@@ -26,6 +26,7 @@ import AdminCheckInPage from "./pages/AdminCheckInPage";
 import SchedulePage from "./pages/SchedulePage";
 import PromotionsPage from "./pages/PromotionsPage";
 import TicketPricePage from "./pages/TicketPricePage";
+import ProfilePage from "./pages/ProfilePage";
 
 
 const NotFoundPage = () => (
@@ -56,6 +57,7 @@ const App = () => (
       <Route path="verify-email" element={<VerifyEmailPage />} />
       <Route path="forgot-password" element={<ForgotPasswordPage />} />
       <Route path="my-tickets" element={<ProtectedRoute customerOnly><MyTicketsPage /></ProtectedRoute>} />
+      <Route path="profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route
         path="showtimes/:showtimeId/seats"
         element={<ProtectedRoute customerOnly><SeatSelectionPage /></ProtectedRoute>}

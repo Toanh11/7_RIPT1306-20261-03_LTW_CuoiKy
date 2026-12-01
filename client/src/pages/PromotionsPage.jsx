@@ -32,7 +32,7 @@ const PromotionsPage = () => {
               <div className="promo-card__image">
                 {combo.imageUrl
                   ? <img src={combo.imageUrl} alt={combo.name} loading="lazy" />
-                  : <span aria-hidden="true">icon = <CameraOffIcon className="h-12 w-12 text-gray-400" /></span>}
+                  : <span aria-hidden="true"><CameraOffIcon className="h-12 w-12 text-gray-400" /></span>}
               </div>
               <div className="promo-card__body">
                 <h2>{combo.name}</h2>
