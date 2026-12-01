@@ -23,6 +23,10 @@ import AdminStatsPage from "./pages/AdminStatsPage";
 import { useAuth } from "./context/AuthContext";
 import AdminCombosPage from "./pages/AdminCombosPage";
 import AdminCheckInPage from "./pages/AdminCheckInPage";
+import SchedulePage from "./pages/SchedulePage";
+import PromotionsPage from "./pages/PromotionsPage";
+import TicketPricePage from "./pages/TicketPricePage";
+import ProfilePage from "./pages/ProfilePage";
 
 
 const NotFoundPage = () => (
@@ -45,11 +49,15 @@ const App = () => (
     <Route element={<MainLayout />}>
       <Route index element={<HomePage />} />
       <Route path="movies/:id" element={<BlockAdmin><MovieDetailPage /></BlockAdmin>} />
+      <Route path="/schedule" element={<SchedulePage />} />
+      <Route path="/promotions" element={<PromotionsPage />} />
+      <Route path="/ticket-prices" element={<TicketPricePage />} />
       <Route path="login" element={<LoginPage />} />
       <Route path="register" element={<RegisterPage />} />
       <Route path="verify-email" element={<VerifyEmailPage />} />
       <Route path="forgot-password" element={<ForgotPasswordPage />} />
       <Route path="my-tickets" element={<ProtectedRoute customerOnly><MyTicketsPage /></ProtectedRoute>} />
+      <Route path="profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route
         path="showtimes/:showtimeId/seats"
         element={<ProtectedRoute customerOnly><SeatSelectionPage /></ProtectedRoute>}

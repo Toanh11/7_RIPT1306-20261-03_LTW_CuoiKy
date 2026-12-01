@@ -9,7 +9,7 @@ export class ComboServiceError extends Error {
 }
 
 const duplicateName = () => new ComboServiceError(409, "Tên combo đã tồn tại");
-
+    
 export const listCombos = ({ isAdmin = false, all = false } = {}) => repo.findMany(isAdmin && all ? {} : { isActive: true });
 
 export const createCombo = async (data) => {

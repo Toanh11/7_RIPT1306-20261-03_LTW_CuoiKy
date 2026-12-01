@@ -4,6 +4,7 @@ import Button from "../components/Button";
 import FormInput from "../components/FormInput";
 import { useToast } from "../components/Toast";
 import { authService } from "../services/authService";
+import { ArrowLeft, Mail } from "lucide-react";
 
 const VerifyEmailPage = () => {
   const location = useLocation();
@@ -54,7 +55,7 @@ const VerifyEmailPage = () => {
   return (
     <section className="auth-page">
       <div className="auth-card">
-        <span className="auth-card__symbol" aria-hidden="true">✉</span>
+        <span className="auth-card__symbol" aria-hidden="true"><Mail size={26} strokeWidth={1.75} /></span>
         <span className="eyebrow">XÁC THỰC TÀI KHOẢN</span>
         <h1>Kiểm tra email</h1>
         <p className="auth-card__intro">Nhập mã OTP 6 chữ số đã gửi đến email của bạn.</p>
@@ -70,7 +71,7 @@ const VerifyEmailPage = () => {
             {seconds > 0 ? `Gửi lại sau ${seconds}s` : "Gửi lại OTP"}
           </Button>
         </div>
-        <Link className="back-link" to="/login">← Quay lại đăng nhập</Link>
+        <Link className="back-link" to="/login"><ArrowLeft className="icon" size={16} /> Quay lại đăng nhập</Link>
       </div>
     </section>
   );

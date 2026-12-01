@@ -22,6 +22,7 @@ import {
   saveCombos,
 } from "../services/bookingService";
 import { clearSeats } from "../store/bookingSlice";
+import { ArrowRight } from "lucide-react";
 
 const STEP_NO = { combos: 2, confirm: 3 };
 const MAX_COMBO_QTY = 10;
@@ -311,7 +312,7 @@ const BookingCheckoutPage = () => {
           <h1 className="text-xl font-extrabold">{showtime?.movieId?.title ?? "Đặt vé"}</h1>
           {showtime && (
             <p className="text-sm text-neutral-400">
-              REDCINE · {showtime.roomId?.name} ·{" "}
+              ANT Cinema · {showtime.roomId?.name} ·{" "}
               {new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(
                 new Date(showtime.startTime)
               )}
@@ -353,7 +354,7 @@ const BookingCheckoutPage = () => {
           busy={busy}
           onCancel={cancelOrder}
           onAction={step === "combos" ? goConfirm : confirm}
-          actionLabel={step === "combos" ? "Tiếp tục Xác nhận & Voucher →" : `Xác nhận & Tạo ${seats.length} Vé QR`}
+          actionLabel={step === "combos" ? <>Tiếp tục Xác nhận &amp; Voucher <ArrowRight className="icon" size={16} /></> : `Xác nhận & Tạo ${seats.length} Vé QR`}
         />
       </div>
     </section>

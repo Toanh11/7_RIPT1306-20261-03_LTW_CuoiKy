@@ -4,6 +4,7 @@ import Button from "../components/Button";
 import FormInput from "../components/FormInput";
 import { useToast } from "../components/Toast";
 import { authService } from "../services/authService";
+import { ArrowLeft } from "lucide-react";
 
 const ForgotPasswordPage = () => {
   const [step, setStep] = useState(1);
@@ -74,7 +75,7 @@ const ForgotPasswordPage = () => {
             {step === 1 ? "Gửi mã OTP" : step === 2 ? "Xác thực OTP" : "Đổi mật khẩu"}
           </Button>
         </form>
-        {step > 1 && <Button variant="link" className="back-link" onClick={() => { setError(""); setStep((current) => current - 1); }}>← Quay lại bước trước</Button>}
+        {step > 1 && <Button variant="link" className="back-link" onClick={() => { setError(""); setStep((current) => current - 1); }}><ArrowLeft className="icon" size={16} /> Quay lại bước trước</Button>}
         <p className="auth-card__foot"><Link to="/login">Quay lại đăng nhập</Link></p>
       </div>
     </section>

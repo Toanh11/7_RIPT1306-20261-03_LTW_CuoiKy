@@ -55,7 +55,7 @@ const RegisterPage = () => {
   return (
     <section className="auth-page">
       <div className="auth-card">
-        <span className="eyebrow">THAM GIA REDCINE</span>
+        <span className="eyebrow">THAM GIA ANT Cinema</span>
         <h1>Tạo tài khoản</h1>
         <p className="auth-card__intro">Một tài khoản để lưu giữ mọi khoảnh khắc điện ảnh.</p>
         {requestError && <div className="inline-error" role="alert">{requestError}</div>}

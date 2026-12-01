@@ -6,6 +6,7 @@ import EmptyState from "../../components/EmptyState";
 import Spinner from "../../components/Spinner";
 import { useToast } from "../../components/Toast";
 import { roomService } from "../../services/roomService";
+import { Armchair } from "lucide-react";
 
 const RoomListPage = () => {
   const [rooms, setRooms] = useState([]);
@@ -59,7 +60,7 @@ const RoomListPage = () => {
           {rooms.map((room) => (
             <article className={`room-card${room.isActive ? "" : " room-card--inactive"}`} key={room._id}>
               <div className="room-card__top">
-                <span className="room-card__icon" aria-hidden="true">▦</span>
+                <span className="room-card__icon" aria-hidden="true"><Armchair size={24} strokeWidth={1.75} /></span>
                 <span className={`status-pill ${room.isActive ? "status-pill--valid" : "status-pill--cancelled"}`}>{room.isActive ? "Đang hoạt động" : "Đang bảo trì"}</span>
               </div>
               <h2>{room.name}</h2>

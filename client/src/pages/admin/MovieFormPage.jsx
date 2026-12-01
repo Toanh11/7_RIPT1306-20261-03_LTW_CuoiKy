@@ -5,6 +5,7 @@ import FormInput from "../../components/FormInput";
 import Spinner from "../../components/Spinner";
 import { useToast } from "../../components/Toast";
 import { movieService } from "../../services/movieService";
+import { ArrowLeft } from "lucide-react";
 
 const initialForm = {
   title: "",
@@ -98,7 +99,7 @@ const MovieFormPage = () => {
     <section className="admin-page">
       <div className="section-heading">
         <div><span className="eyebrow">DANH MỤC PHIM</span><h1>{id ? "Chỉnh sửa phim" : "Thêm phim mới"}</h1></div>
-        <Link className="button button--ghost" to="/admin/movies">← Danh sách phim</Link>
+        <Link className="button button--ghost" to="/admin/movies"><ArrowLeft className="icon" size={16} /> Danh sách phim</Link>
       </div>
       {error && <div className="inline-error" role="alert">{error}</div>}
       <form className="admin-form" onSubmit={submit} noValidate>

@@ -18,6 +18,7 @@ import {
     removeVoucher,
     saveCombos,
 } from "../services/bookingService";
+import { ArrowRight } from "lucide-react";
 
 const MAX_QTY = 20; // khớp backend
 const FIELD_MAP = { customerName: "name", customerContact: "contact" };
@@ -301,7 +302,7 @@ const BookingPage = () => {
                     ticketAmount={booking.ticketAmount}
                     view={view}
                     left={left}
-                    actionLabel={step === 2 ? "Tiếp tục xác nhận →" : "Xác nhận đặt vé"}
+                    actionLabel={step === 2 ? <>Tiếp tục xác nhận <ArrowRight className="icon" size={16} /></> : "Xác nhận đặt vé"}
                     onAction={step === 2 ? goConfirm : submit}
                     busy={busy}
                     onCancel={cancel}
