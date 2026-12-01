@@ -92,7 +92,7 @@ const ConfirmStep = ({
       <div className="grid gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
         <div className="flex items-center justify-between">
           <b>
-            REDCINE Voucher{" "}
+            ANT Cinema Voucher{" "}
             <small className="font-normal text-neutral-400">(1 mã / đơn)</small>
           </b>
           {booking.voucherCode && (

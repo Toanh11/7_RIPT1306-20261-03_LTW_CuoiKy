@@ -118,7 +118,7 @@ const VoucherFormPage = () => {
   return (
     <section className="admin-page">
       <div className="section-heading">
-        <div><span className="eyebrow">ƯU ĐÃI REDCINE</span><h1>{id ? "Chỉnh sửa mã" : "Tạo mã giảm giá"}</h1></div>
+        <div><span className="eyebrow">ƯU ĐÃI ANT Cinema</span><h1>{id ? "Chỉnh sửa mã" : "Tạo mã giảm giá"}</h1></div>
         <Link className="button button--ghost" to="/admin/vouchers"><ArrowLeft className="icon" size={16} /> Danh sách mã</Link>
       </div>
       {error && <div className="inline-error" role="alert">{error}</div>}

@@ -29,6 +29,7 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  phone: { type: String, trim: true, maxlength: 20, default: "" },
   passwordChangedAt: { type: Date },
   resetPasswordOTP: { type: String, select: false },
   resetPasswordOTPExpires: { type: Date },

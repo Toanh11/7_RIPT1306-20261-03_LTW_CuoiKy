@@ -1,82 +1,88 @@
 import { useState } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import { useFetch } from "../hooks/useFetch";
 import { movieService } from "../services";
 import MovieGrid from "../components/MovieGrid";
 import SearchBar from "../components/SearchBar";
 import FilterBar from "../components/FilterBar";
-import Pagination from "../components/Pagination";
 import AsyncContent from "../components/AsyncContent";
 import EmptyState from "../components/EmptyState";
-import { Navigate, useSearchParams } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
-import { ArrowRight } from "lucide-react";
 
-const TABS = [
-  { value: "nowShowing", label: "Đang chiếu" },
-  { value: "comingSoon", label: "Sắp chiếu" },
+// Hai mục xếp dọc trên cùng một trang: đang chiếu ở trên, sắp chiếu ở dưới
+const SECTIONS = [
+  { status: "nowShowing", title: "Phim đang chiếu", emptyTitle: "Chưa có phim đang chiếu" },
+  { status: "comingSoon", title: "Phim sắp chiếu", emptyTitle: "Chưa có phim sắp chiếu" },
 ];
-const PAGE_SIZE = 8; // 4 cột x 2 hàng
+const PREVIEW_COUNT = 8; // 4 cột x 2 hàng, bấm "Xem tất cả" để mở hết
+const FETCH_LIMIT = 50;
+
+const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilter, onClear }) => {
+  const [showAll, setShowAll] = useState(false);
+
+  const { data, loading, error, refetch } = useFetch(
+    (config) => movieService.getMovies({ status, search, genre, date, page: 1, limit: FETCH_LIMIT }, config),
+    [status, search, genre, date]
+  );
+
+  const movies = data?.movies ?? [];
+  const visible = showAll ? movies : movies.slice(0, PREVIEW_COUNT);
+
+  return (
+    <div className="movie-section">
+      <div className="section-head">
+        <div className="section-title"><h2>{title}</h2></div>
+        {movies.length > PREVIEW_COUNT && (
+          <button type="button" className="link-button section-head__more" aria-expanded={showAll} onClick={() => setShowAll((open) => !open)}>
+            {showAll ? "Thu gọn" : "Xem tất cả"} <ArrowRight className="icon" size={16} />
+          </button>
+        )}
+      </div>
+
+      <AsyncContent
+        loading={loading}
+        error={error}
+        onRetry={refetch}
+        isEmpty={movies.length === 0}
+        empty={
+          hasFilter ? (
+            <EmptyState title="Không tìm thấy phim phù hợp" description="Hãy thử từ khóa hoặc bộ lọc khác.">
+              <button type="button" onClick={onClear} className="btn">Xóa bộ lọc</button>
+            </EmptyState>
+          ) : (
+            <EmptyState title={emptyTitle} description="Phim sẽ xuất hiện ở đây khi rạp cập nhật lịch chiếu." />
+          )
+        }
+      >
+        <MovieGrid movies={visible} />
+      </AsyncContent>
+    </div>
+  );
+};
 
 const HomeContent = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [resetKey, setResetKey] = useState(0);
+  const [resetKey, setResetKey] = useState(0); // đổi để dựng lại ô tìm kiếm khi bấm "Xóa bộ lọc"
 
-  const status = searchParams.get("status") === "comingSoon" ? "comingSoon" : "nowShowing";
   const search = searchParams.get("search") ?? "";
   const genre = searchParams.get("genre") ?? "";
   const date = searchParams.get("date") ?? "";
-  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const hasFilter = Boolean(search || genre || date);
 
-  // Đổi bộ lọc thì về trang 1 (trừ khi chính là đổi trang).
-  const updateParams = (changes, { keepPage = false } = {}) => {
+  const updateParams = (changes) => {
     const next = new URLSearchParams(searchParams);
     Object.entries(changes).forEach(([key, value]) => {
       if (value) next.set(key, value);
       else next.delete(key);
     });
-    if (!keepPage) next.delete("page");
     setSearchParams(next);
   };
 
   const clearFilters = () => {
-    setSearchParams({ status });
+    setSearchParams({});
     setResetKey((key) => key + 1);
   };
-
-  const { data, loading, error, refetch } = useFetch(
-    (config) => movieService.getMovies({ status, search, genre, date, page, limit: PAGE_SIZE }, config),
-    [status, search, genre, date, page]
-  );
-
-  const movies = data?.movies ?? [];
-  const hasFilter = Boolean(search || genre || date);
-
-const content = (
-  <AsyncContent
-    loading={loading}
-    error={error}
-    onRetry={refetch}
-    isEmpty={movies.length === 0}
-    empty={
-      hasFilter ? (
-        <EmptyState title="Không tìm thấy phim phù hợp" description="Hãy thử từ khóa hoặc bộ lọc khác.">
-          <button type="button" onClick={clearFilters} className="btn">
-            Xóa bộ lọc
-          </button>
-        </EmptyState>
-      ) : (
-        <EmptyState title="Chưa có phim nào" description="Phim sẽ xuất hiện ở đây khi rạp cập nhật lịch chiếu." />
-      )
-    }
-  >
-    <MovieGrid movies={movies} />
-    <Pagination
-      page={page}
-      totalPages={data?.totalPages ?? 1}
-      onPageChange={(p) => updateParams({ page: String(p) }, { keepPage: true })}
-    />
-  </AsyncContent>
-);
 
   return (
     <>
@@ -92,37 +98,30 @@ const content = (
       </section>
 
       <section id="movie-list" className="page-container section-block">
-          <div className="section-title">
-            <h2>{status === "comingSoon" ? "Phim sắp chiếu" : "Phim đang chiếu"}</h2>
-          </div>
-          <div className="mb-6 flex flex-wrap items-end gap-3">
-          <div role="tablist" aria-label="Loại phim" className="movie-tabs">
-            {TABS.map((tab) => (
-              <button
-                key={tab.value}
-                type="button"
-                role="tab"
-                aria-selected={status === tab.value}
-                onClick={() => updateParams({ status: tab.value })}
-                className={status === tab.value ? "is-active" : ""}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+        <div className="mb-6 flex flex-wrap items-end gap-3">
           <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
           <div className="ml-auto">
             <FilterBar genre={genre} date={date} onChange={(changes) => updateParams(changes)} onClear={clearFilters} />
           </div>
         </div>
 
-        {content}
+        {SECTIONS.map((section) => (
+          <MovieSection
+            key={section.status}
+            {...section}
+            search={search}
+            genre={genre}
+            date={date}
+            hasFilter={hasFilter}
+            onClear={clearFilters}
+          />
+        ))}
       </section>
     </>
   );
 };
 
-// Admin không dùng trang chủ khách: đưa về khu quản trị (kể cả khi bấm Quay lại)
+// Admin vào trang chủ thì chuyển sang khu quản trị
 const HomePage = () => {
   const { user } = useAuth();
   if (user?.role === "admin") return <Navigate to="/admin" replace />;

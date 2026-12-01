@@ -865,3 +865,103 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
 .checkin-result[data-state="used"] .checkin-result__title { color: var(--wn); }
 .checkin-result:not([data-state="valid"]):not([data-state="used"]) .checkin-result__title { color: var(--danger); }
 .checkin-result__note { margin: -4px 0 12px; color: var(--text-muted); }
+.icon { display: inline-block; }
+
+:root {
+  --color-red-300: #ffa3ab;
+  --color-red-400: #ff7a85;
+  --color-red-500: #ff5a66;
+  --color-red-600: #ee4452;
+  --color-red-700: #d02f3d;
+}
+
+/* ===== Hồ sơ tài khoản (gọn, các ô nằm trên một hàng) ===== */
+.nav-user__name { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.nav-user__name:hover { color: var(--text); }
+
+.profile-page { width: min(1100px, calc(100% - 48px)); padding-block: 32px 56px; }
+.profile-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.profile-avatar { display: grid; flex: none; width: 52px; height: 52px; place-items: center; border-radius: 50%; color: #fff; background: linear-gradient(180deg, #ff6672, #f04656); font-size: 1.3rem; font-weight: 800; }
+.profile-hero__text { min-width: 0; }
+.profile-hero__text h1 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.profile-hero__text p { margin: 2px 0 0; color: var(--text-muted); font-size: .86rem; overflow-wrap: anywhere; }
+.profile-hero__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px !important; font-size: .8rem !important; }
+.profile-role { display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--text); font-weight: 700; }
+.profile-role--admin { border-color: var(--accent); color: var(--accent); }
+
+/* Lối tắt: một hàng, dạng nút nhỏ */
+.profile-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.profile-link { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: .86rem; text-decoration: none; transition: border-color 140ms ease; }
+.profile-link:hover { border-color: var(--accent); }
+.profile-link svg { flex: none; width: 16px; height: 16px; color: var(--accent); }
+.profile-link strong { font-weight: 600; }
+.profile-link small { display: none; }
+
+/* Hai khối xếp dọc, mỗi khối các ô nằm trên một hàng */
+.profile-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.profile-card { padding: 18px 20px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.profile-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: .98rem; }
+.profile-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+.profile-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+/* Ô nhập nhỏ, kiểu form gọn */
+.profile-card .form-field { gap: 4px; }
+.profile-card .form-field__label { color: var(--text-muted); font-size: .78rem; font-weight: 600; }
+.profile-card .form-field__control { min-height: 38px; padding: 6px 11px; border-radius: 6px; font-size: .88rem; }
+.profile-card .form-field__error { font-size: .74rem; }
+.profile-card .button { min-height: 36px; padding: 7px 18px; border-radius: 6px; font-size: .84rem; }
+
+@media (max-width: 800px) {
+  .profile-page { width: calc(100% - 32px); }
+  .profile-fields { grid-template-columns: minmax(0, 1fr); }
+  .profile-actions .button { width: 100%; }
+}
+/* ===== Trang chủ: phim đang chiếu và sắp chiếu trên cùng một trang ===== */
+.movie-section + .movie-section { margin-top: 48px; padding-top: 40px; border-top: 1px solid var(--border); }
+.section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.section-head .section-title { margin-bottom: 22px; }
+.section-head__more { display: inline-flex; align-items: center; gap: 6px; padding-bottom: 2px; border-bottom: 1px solid currentColor; color: var(--text); font-weight: 600; }
+.section-head__more:hover { color: var(--accent); }
+
+/* ===== Chữ sáng, rõ như trang mẫu (giao diện tối) ===== */
+:root[data-theme="dark"] { --text: #ffffff; --text-muted: #b8bfd0; }
+.back-link { color: var(--text); font-weight: 600; }
+.back-link:hover { color: var(--accent); }
+.movie-hero .back-link { color: #fff; }
+.site-header .main-nav a:not(.nav-login) { color: var(--text); }
+.site-header .main-nav a:not(.nav-login):hover { color: var(--accent); }
+.site-header .main-nav a.active:not(.nav-login) { color: var(--accent); }
+.nav-user__name { color: var(--text); }
+.movie-card__content .movie-card__title { color: var(--text); }
+/* ===== Thanh menu trong suốt, kính mờ như trang mẫu ===== */
+.site-header {
+  background: rgba(9, 13, 22, .38);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+:root[data-theme="light"] .site-header { background: rgba(255, 255, 255, .55); border-bottom-color: rgba(0, 0, 0, .06); }
+
+/* Chữ menu có bóng nhẹ để vẫn đọc rõ khi poster sáng trôi qua phía sau */
+.site-header .main-nav a:not(.nav-login) { text-shadow: 0 1px 8px rgba(0, 0, 0, .45); }
+:root[data-theme="light"] .site-header .main-nav a:not(.nav-login) { text-shadow: none; }
+
+
+/* ===== Logo cân đối (thanh menu và chân trang) ===== */
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.brand__logo,
+.brand--footer .brand__logo { display: block; width: auto; height: 38px; margin: 0; border-radius: 0; object-fit: contain; }
+.brand--footer .brand__logo { height: 42px; }
+.brand__text { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; font-size: 1rem; line-height: 1; letter-spacing: .08em; }
+.site-footer .brand { justify-content: center; }
+/* ===== Nút san hô đậm hơn, phẳng hơn ===== */
+.button--primary,
+.nav-login,
+.site-header .nav-login { background: #d93a49; box-shadow: 0 4px 14px rgba(217, 58, 73, .25); }
+.button--primary:hover:not(:disabled),
+.nav-login:hover { background: #c4303f; }
+
+/* Vàng ấm lấy từ logo, dùng cho chi tiết nhỏ */
+:root { --gold: #f5b83d; }
+.trailer-button { color: var(--gold); }
+.trailer-button:hover { border-color: var(--gold); }

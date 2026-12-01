@@ -5,7 +5,7 @@ import { useTheme } from "../context/ThemeContext";
 import { useToast } from "../components/Toast";
 import Button from "../components/Button";
 import logo from "../assets/logo.png";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, UserRound } from "lucide-react";
 
 
 const MainLayout = () => {
@@ -67,7 +67,10 @@ const MainLayout = () => {
             {!user && <NavLink className="nav-login" to="/login" onClick={closeMenu}>Đăng nhập</NavLink>}
             {user && (
               <div className="nav-user">
-                <span className="nav-user__name">{user.name}</span>
+                <NavLink className="nav-user__name" to="/profile" onClick={closeMenu} title="Hồ sơ tài khoản">
+                  <UserRound className="icon" size={16} />
+                  <span>{user.name}</span>
+                </NavLink>
                 <Button variant="ghost" className="nav-user__logout" onClick={handleLogout}>Đăng xuất</Button>
               </div>
             )}

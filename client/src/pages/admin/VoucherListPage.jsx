@@ -53,7 +53,7 @@ const VoucherListPage = () => {
   return (
     <section className="admin-page">
       <div className="section-heading">
-        <div><span className="eyebrow">ƯU ĐÃI REDCINE</span><h1>Mã giảm giá</h1></div>
+        <div><span className="eyebrow">ƯU ĐÃI ANT Cinema</span><h1>Mã giảm giá</h1></div>
         <Link className="button button--primary" to="/admin/vouchers/new">＋ Tạo mã</Link>
       </div>
       {loading && <Spinner label="Đang tải mã giảm giá..." />}

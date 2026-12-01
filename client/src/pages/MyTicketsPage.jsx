@@ -216,7 +216,7 @@ const MyTicketsPage = () => {
                       : <span aria-hidden="true">R</span>}
                   </div>
                   <div className="booking-card__details">
-                    <h3>{movie.title || "Suất chiếu REDCINE"}</h3>
+                    <h3>{movie.title || "Suất chiếu ANT Cinema"}</h3>
                     <p>{formatDate(showtime.startTime)}</p>
                     <p>Phòng {room.name || "—"} · {booking.tickets.length} vé</p>
                     {booking.customerName && <p>Người nhận: {booking.customerName} · {booking.customerContact}</p>}
