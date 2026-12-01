@@ -14,14 +14,7 @@ const userSeeds = [
   { role: "member", email: process.env.SEED_MEMBER_2_EMAIL, password: process.env.SEED_MEMBER_2_PASSWORD, name: "Thành viên 2" },
 ];
 
-const movies = [
-  { title: "Hành Trình Ánh Sao", description: "Một phi hành gia trẻ tìm đường trở về nhà sau chuyến thám hiểm xa.", genre: ["Khoa học viễn tưởng", "Phiêu lưu"], duration: 124, releaseDate: new Date("2026-03-20"), status: "nowShowing" },
-  { title: "Mùa Hè Cuối Phố", description: "Những người bạn gặp lại nhau trong mùa hè trước khi mỗi người đi một ngả.", genre: ["Tâm lý", "Tình cảm"], duration: 108, releaseDate: new Date("2026-04-10"), status: "nowShowing" },
-  { title: "Bí Ẩn Nhà Ga Cũ", description: "Một nhóm bạn lần theo dấu vết kỳ lạ tại nhà ga đã ngừng hoạt động.", genre: ["Bí ẩn", "Phiêu lưu"], duration: 116, releaseDate: new Date("2026-05-01"), status: "nowShowing" },
-  { title: "Đội Cứu Hộ Bình Minh", description: "Đội cứu hộ địa phương chạy đua với thời gian để bảo vệ thị trấn ven biển.", genre: ["Hành động", "Gia đình"], duration: 101, releaseDate: new Date("2026-06-15"), status: "comingSoon" },
-  { title: "Khu Vườn Trên Mây", description: "Một cô bé khám phá khu vườn bí mật và học cách chăm sóc những điều mình yêu quý.", genre: ["Gia đình", "Kỳ ảo"], duration: 95, releaseDate: new Date("2026-07-12"), status: "comingSoon" },
-  { title: "Ngày Mai Rực Rỡ", description: "Một nhạc sĩ trẻ tìm lại cảm hứng bằng cách trở về quê nhà.", genre: ["Âm nhạc", "Tâm lý"], duration: 112, releaseDate: new Date("2026-08-05"), status: "comingSoon" },
-];
+const movies = [];
 
 const rooms = [
   { name: "Phòng 1", rows: 10, seatsPerRow: 12, vipRows: [5, 6] },

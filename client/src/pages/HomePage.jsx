@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import HeroCarousel from "../components/HeroCarousel";
 import { useAuth } from "../context/AuthContext";
 import { useFetch } from "../hooks/useFetch";
 import { movieService } from "../services";
@@ -86,16 +87,7 @@ const HomeContent = () => {
 
   return (
     <>
-      <section className="hero-banner">
-        <div className="hero-banner__orb hero-banner__orb--one" />
-        <div className="hero-banner__orb hero-banner__orb--two" />
-        <div className="page-container hero-banner__content">
-          <span className="eyebrow">TRẢI NGHIỆM ĐIỆN ẢNH</span>
-          <h1>Xem phim đỉnh,<br /><span>đặt vé trong 30 giây</span></h1>
-          <p>Chọn phim, chọn suất, chọn ghế yêu thích — mọi thứ gọn gàng trên một màn hình.</p>
-          <a className="button button--primary" href="#movie-list">Đặt vé ngay <ArrowRight className="icon" size={16} /></a>
-        </div>
-      </section>
+      <HeroCarousel />
 
       <section id="movie-list" className="page-container section-block">
         <div className="mb-6 flex flex-wrap items-end gap-3">

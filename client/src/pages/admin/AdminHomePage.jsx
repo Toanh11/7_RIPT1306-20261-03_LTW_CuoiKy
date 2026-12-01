@@ -1,17 +1,42 @@
 import { Link } from "react-router-dom";
-import { Armchair, Film } from "lucide-react";
+import {
+  BarChart3,
+  Film,
+  Armchair,
+  CalendarClock,
+  Popcorn,
+  Percent,
+  ScanLine,
+} from "lucide-react";
 
-const AdminHomePage = () => (
-  <section className="admin-dashboard">
-    <span className="eyebrow">ANT CONTROL</span>
-    <h1>Xin chào, quản trị viên</h1>
-    <p>Chọn một mục dưới đây để quản lý nội dung rạp phim</p>
-    <div className="admin-shortcuts">
-      <Link to="/admin/movies"><span><Film size={22} strokeWidth={1.75} /></span><strong>Quản lý phim</strong><small>Danh sách, thêm và chỉnh sửa phim</small></Link>
-      <Link to="/admin/rooms"><span><Armchair size={22} strokeWidth={1.75} /></span><strong>Phòng chiếu</strong><small>Sơ đồ ghế và trạng thái phòng</small></Link>
-      <Link to="/admin/vouchers"><span>%</span><strong>Mã giảm giá</strong><small>Quản lý chương trình ưu đãi</small></Link>
-    </div>
-  </section>
-);
+// Sửa đường dẫn `to` cho khớp với menu bên trái (xem App.jsx) nếu khác.
+const SHORTCUTS = [
+  { to: "/admin/stats", icon: BarChart3, title: "Thống kê", text: "Doanh thu, vé bán và phim nổi bật" },
+  { to: "/admin/movies", icon: Film, title: "Quản lý phim", text: "Danh sách, thêm và chỉnh sửa phim" },
+  { to: "/admin/rooms", icon: Armchair, title: "Phòng chiếu", text: "Sơ đồ ghế và trạng thái phòng" },
+  { to: "/admin/showtimes", icon: CalendarClock, title: "Suất chiếu", text: "Lên lịch chiếu, giá vé và phòng" },
+  { to: "/admin/combos", icon: Popcorn, title: "Combo", text: "Bắp nước, ảnh và giá combo" },
+  { to: "/admin/vouchers", icon: Percent, title: "Mã giảm giá", text: "Quản lý chương trình ưu đãi" },
+  { to: "/admin/check-in", icon: ScanLine, title: "Check-in vé", text: "Quét mã QR hoặc nhập mã vé" },
+];
 
-export default AdminHomePage;
+export default function AdminHomePage() {
+  return (
+    <section className="admin-dashboard">
+      <p className="eyebrow">ANT Control</p>
+      <h1>Xin chào, quản trị viên</h1>
+
+      <div className="admin-shortcuts">
+        {SHORTCUTS.map(({ to, icon: Icon, title, text }) => (
+          <Link key={to} to={to}>
+            <span className="admin-shortcuts__icon">
+              <Icon className="icon" size={22} />
+            </span>
+            <strong>{title}</strong>
+            <small>{text}</small>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -965,3 +965,174 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
 :root { --gold: #f5b83d; }
 .trailer-button { color: var(--gold); }
 .trailer-button:hover { border-color: var(--gold); }
+/* ===== Lưới phim: 5 thẻ / hàng, poster không dính viền đỏ ===== */
+.movie-card__poster {
+  border: 0;
+  background: #0f1522;           /* thay nền đỏ cũ (viền đỏ lộ ra quanh poster) */
+  outline: 1px solid rgba(255, 255, 255, .06);
+  outline-offset: -1px;
+  aspect-ratio: 2 / 3;
+}
+.movie-card__poster img { display: block; }
+
+@media (min-width: 1100px) {
+  .movie-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 20px; }
+}
+@media (min-width: 1600px) {
+  .movie-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 22px; }
+}
+.movie-card__content .movie-card__title { font-size: .92rem; }
+/* ===== Băng chuyền phim ở đầu trang chủ ===== */
+.hero-slider {
+  position: relative;
+  width: min(1680px, calc(100% - 32px));
+  height: clamp(340px, 38vw, 520px);
+  margin: 28px auto 40px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0f1522;
+}
+@media (min-width: 900px) { .hero-slider { width: min(1680px, calc(100% - 80px)); } }
+
+.hero-slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .7s ease, visibility .7s; }
+.hero-slide.is-active { opacity: 1; visibility: visible; }
+.hero-slide__bg { position: absolute; inset: -30px; background-size: cover; background-position: center 25%; filter: blur(26px) saturate(1.2); transform: scale(1.1); }
+.hero-slide__shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(9,13,22,.94) 0%, rgba(9,13,22,.72) 45%, rgba(9,13,22,.25) 100%); }
+
+.hero-slide__body {
+  position: relative; z-index: 2; display: flex; height: 100%;
+  padding: clamp(24px, 4vw, 52px) clamp(56px, 6vw, 96px);
+  align-items: center; justify-content: space-between; gap: 32px;
+}
+.hero-slide__text { max-width: 620px; color: #fff; }
+.hero-slide__text .eyebrow { color: #ff9aa4; }
+.hero-slide__text h2 { margin: 6px 0 10px; font-size: clamp(1.8rem, 3.6vw, 3.2rem); line-height: 1.05; letter-spacing: -.04em; text-transform: uppercase; }
+.hero-slide__meta { margin: 0 0 12px; color: #d7dcea; font-weight: 600; }
+.hero-slide__desc { display: -webkit-box; margin: 0 0 22px; overflow: hidden; color: #b8bfd0; line-height: 1.65; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.hero-slide__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.hero-slide__actions .button { text-decoration: none; }
+.hero-slide__trailer { display: inline-flex; padding: 11px 18px; align-items: center; gap: 8px; border: 1px solid rgba(255,255,255,.35); border-radius: 10px; color: #fff; font-weight: 700; text-decoration: none; }
+.hero-slide__trailer:hover { border-color: #fff; background: rgba(255,255,255,.08); }
+
+.hero-slide__poster { height: 100%; max-height: 100%; aspect-ratio: 2 / 3; flex: 0 0 auto; border-radius: 12px; object-fit: cover; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+
+.hero-slider__nav {
+  position: absolute; z-index: 5; top: 50%; display: grid; width: 44px; height: 44px; place-items: center;
+  border: 1px solid rgba(255,255,255,.25); border-radius: 50%; color: #fff; background: rgba(9,13,22,.55);
+  cursor: pointer; transform: translateY(-50%); backdrop-filter: blur(6px);
+}
+.hero-slider__nav:hover { background: rgba(9,13,22,.85); border-color: #fff; }
+.hero-slider__nav--prev { left: 16px; }
+.hero-slider__nav--next { right: 16px; }
+
+.hero-slider__dots { position: absolute; z-index: 5; bottom: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+.hero-slider__dots button { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 99px; background: rgba(255,255,255,.4); cursor: pointer; transition: width .25s, background .25s; }
+.hero-slider__dots button.is-active { width: 26px; background: #ff5a66; }
+
+@media (max-width: 760px) {
+  .hero-slide__poster { display: none; }
+  .hero-slide__body { padding: 24px 56px; }
+  .hero-slide__shade { background: rgba(9,13,22,.78); }
+}
+@media (prefers-reduced-motion: reduce) { .hero-slide { transition: none; } }
+
+/* ===== Góc vuông ===== */
+.hero-slider,
+.hero-slide__poster,
+.hero-slide__actions .button,
+.hero-slide__trailer,
+.hero-slider__nav { border-radius: 0; }
+.hero-slider__dots button { border-radius: 0; }
+/* ===== Thông báo góc phải dưới: kiểu mới ===== */
+.toast-region { right: 24px; bottom: 24px; width: min(360px, calc(100vw - 32px)); gap: 12px; }
+
+.toast {
+  --toast-color: var(--success, #3ddc84);
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  padding: 14px 12px 14px 14px;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-left: 0;
+  border-radius: 0;
+  color: #fff;
+  background: #151c2c;
+  font-size: .92rem;
+  font-weight: 600;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .55);
+  animation: toast-slide 260ms cubic-bezier(.2, .8, .2, 1);
+}
+.toast--error { --toast-color: #ff5a66; border-left-color: transparent; }
+
+/* ô icon vuông bên trái, đổi màu theo loại thông báo */
+.toast::before {
+  content: "";
+  width: 34px;
+  height: 34px;
+  background-color: var(--toast-color);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 20px no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 20px no-repeat;
+}
+.toast--error::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v5M12 17h.01'/%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v5M12 17h.01'/%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E");
+}
+
+/* thanh thời gian chạy hết ở đáy thì thông báo tắt */
+.toast::after {
+  content: "";
+  position: absolute;
+  left: 0; bottom: 0;
+  height: 3px; width: 100%;
+  background: var(--toast-color);
+  transform-origin: left;
+  animation: toast-timer 4s linear forwards;
+}
+
+.toast button {
+  display: grid; width: 28px; height: 28px; place-items: center;
+  border-radius: 0; color: rgba(255, 255, 255, .6); font-size: 1.1rem;
+}
+.toast button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+
+@keyframes toast-slide { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes toast-timer { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast::after { animation: none; } }
+/* ===== Khu quản trị: chống tràn ngang, giãn cách form (trang Check-in...) ===== */
+.admin-content { min-width: 0; overflow-x: clip; }
+.admin-content > * { max-width: 100%; min-width: 0; }
+
+.admin-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-content select,
+.admin-content textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* ô nhập mã vé không dùng viền đỏ dày khi focus */
+.admin-content input:focus-visible,
+.admin-content select:focus-visible,
+.admin-content textarea:focus-visible {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* tab "Nhập mã / Quét QR" cách mô tả phía trên và form phía dưới */
+.admin-content .movie-tabs,
+.admin-content .tabs,
+.admin-content [role="tablist"] {
+  display: inline-flex;
+  margin: 16px 0 18px;
+}
+
+/* nút ngay dưới ô nhập: có khoảng cách */
+.admin-content form > button,
+.admin-content form .button,
+.admin-content form .btn { margin-top: 16px; }
+.admin-content form label { display: block; margin-bottom: 6px; }
