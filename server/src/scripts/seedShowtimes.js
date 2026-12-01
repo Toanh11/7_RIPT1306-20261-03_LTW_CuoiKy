@@ -5,6 +5,8 @@ import mongoose from "mongoose";
 import Movie from "../models/movie.model.js";
 import Room from "../models/room.model.js";
 import Showtime, { calcEndTime } from "../models/showtime.model.js";
+import ShowtimeSeatService from "../services/showtimeSeat.service.js";
+import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
 
 const DAYS = 7; // số ngày tạo, bắt đầu từ NGÀY MAI (giờ Việt Nam)
 const SLOT_HOURS = [10, 13, 16, 19, 22]; // giờ bắt đầu (giờ VN), cách nhau 3 tiếng
@@ -14,24 +16,31 @@ const WEEKEND_EXTRA = 10000; // thứ Bảy, Chủ nhật
 const VIP_EXTRA = 30000; // ghế VIP = ghế thường + 30.000
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-
 const vnDate = (offsetDays) =>
   new Date(Date.now() + 7 * 60 * 60 * 1000 + offsetDays * DAY_MS).toISOString().slice(0, 10);
 
-export const seedShowtimes = async () => {
+// Suất chiếu nào chưa có ghế (do tạo bằng Showtime.create) thì sinh ghế bổ sung
+const ensureSeats = async (showtime, room) => {
+  const existing = await ShowtimeSeatRepository.findSeatsByShowtime(showtime._id);
+  if (existing.length > 0) return false;
+  await ShowtimeSeatService.createSeatsForShowtime({ showtime, room });
+  return true;
+};
 
+export const seedShowtimes = async () => {
   let movies = await Movie.find({ isActive: true, status: "nowShowing" }).sort({ _id: 1 });
   if (!movies.length) movies = await Movie.find({ isActive: true }).sort({ _id: 1 });
   const rooms = await Room.find({ isActive: true }).sort({ _id: 1 });
 
   if (!movies.length || !rooms.length) {
     console.log("Chưa có phim hoặc phòng. Hãy chạy seed phim và phòng trước (TV2-28).");
-    return { created: 0, skipped: 0 };
+    return { created: 0, skipped: 0, seatsFilled: 0 };
   }
 
   let created = 0;
   let skipped = 0;
-  let pick = 0; 
+  let seatsFilled = 0;
+  let pick = 0;
 
   for (let day = 1; day <= DAYS; day += 1) {
     const date = vnDate(day);
@@ -59,7 +68,7 @@ export const seedShowtimes = async () => {
         }
 
         const priceNormal = BASE_PRICE + (hour >= 16 ? EVENING_EXTRA : 0) + (isWeekend ? WEEKEND_EXTRA : 0);
-        await Showtime.create({
+        const showtime = await Showtime.create({
           movieId: movie._id,
           roomId: room._id,
           startTime: start,
@@ -67,18 +76,26 @@ export const seedShowtimes = async () => {
           priceNormal,
           priceVip: priceNormal + VIP_EXTRA,
         });
+        await ShowtimeSeatService.createSeatsForShowtime({ showtime, room });
         created += 1;
       }
     }
   }
 
-  console.log(`Seed suất chiếu: tạo ${created}, bỏ qua ${skipped} (đã có hoặc trùng giờ).`);
-  return { created, skipped };
+  // Bổ sung ghế cho các suất đã tạo trước đó nhưng chưa có sơ đồ ghế
+  const roomById = new Map(rooms.map((room) => [String(room._id), room]));
+  const upcoming = await Showtime.find({ status: "scheduled", startTime: { $gt: new Date() } });
+  for (const showtime of upcoming) {
+    const room = roomById.get(String(showtime.roomId));
+    if (room && (await ensureSeats(showtime, room))) seatsFilled += 1;
+  }
+
+  console.log(`Seed suất chiếu: tạo ${created}, bỏ qua ${skipped}, bổ sung ghế cho ${seatsFilled} suất cũ.`);
+  return { created, skipped, seatsFilled };
 };
 
-
 if (path.resolve(process.argv[1] ?? "") === path.resolve(fileURLToPath(import.meta.url))) {
-    await mongoose.connect(process.env.MONGO_URI ?? process.env.MONGODB_URI);
+  await mongoose.connect(process.env.MONGO_URI ?? process.env.MONGODB_URI);
   try {
     await seedShowtimes();
   } finally {
