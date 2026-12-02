@@ -15,11 +15,11 @@ try {
   const end = new Date(new Date(`${stats.to}T00:00:00.000+07:00`).getTime() + 24 * 60 * 60 * 1000);
   const bookings = await Booking.find({ status: "CONFIRMED", createdAt: { $gte: start, $lt: end } }).lean();
 
-  const manualTotal = bookings.reduce((sum, b) => sum + b.total_amount, 0);
+  const manualTotal = bookings.reduce((sum, b) => sum + b.totalAmount, 0);
   const manualByDate = new Map();
   bookings.forEach((b) => {
     const day = new Date(new Date(b.createdAt).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    manualByDate.set(day, (manualByDate.get(day) ?? 0) + b.total_amount);
+    manualByDate.set(day, (manualByDate.get(day) ?? 0) + b.totalAmount);
   });
 
   console.log(`Tính tay: ${bookings.length} đơn CONFIRMED, tổng ${manualTotal}`);

@@ -148,7 +148,7 @@ const SeatSelectionPage = () => {
         setHold(null);
         if (bookingId) cancelBooking(bookingId).catch(() => {});
         notify.error("Hết thời gian giữ ghế, ghế đã được nhả");
-        reload();
+        navigate("/", { replace: true }); // hết giờ thì quay về trang chủ
     });
 
     const handleContinue = () => {

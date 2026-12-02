@@ -63,7 +63,7 @@ const BarChart = ({ data = [], formatValue = String, ariaLabel = "Biểu đồ c
             <title>
               {bar.label}: {formatValue(bar.value)}
             </title>
-            <rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} rx="6" fill={`url(#${gradientId})`} />
+            <rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} rx="3" fill={`url(#${gradientId})`} />
             <text className="chart-value" x={bar.x + bar.width / 2} y={bar.y - 5} textAnchor="middle">
               {compact.format(bar.value)}
             </text>
