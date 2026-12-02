@@ -1136,3 +1136,32 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
 .admin-content form .button,
 .admin-content form .btn { margin-top: 16px; }
 .admin-content form label { display: block; margin-bottom: 6px; }
+/* ===== Biểu đồ đơn sắc theo màu nhấn của giao diện ===== */
+.bar-top,
+.bar-bottom { stop-color: var(--accent); stop-opacity: 1; }   /* cột: một màu, không chuyển sắc */
+
+.chart-line { stroke: var(--accent); }
+.chart-dot { fill: var(--accent); }
+.chart-cursor { stroke: var(--accent); }
+.stop-top,
+.stop-bottom { stop-color: var(--accent); }                   /* vùng tô dưới đường: cùng màu, chỉ nhạt dần */
+
+/* Chỉ giữ tròn những thứ bản chất là hình tròn */
+.button__spinner,
+.loading-spinner,
+.profile-avatar { border-radius: 50% !important; }
+
+/* Vòng cung màn hình chiếu ở sơ đồ ghế */
+[class*="rounded-t-[50%]"] { border-radius: 50% 50% 0 0 / 100% 100% 0 0 !important; }
+
+/* ===== Chân trang trong suốt (cùng kiểu thanh menu) ===== */
+.site-footer {
+  background: rgba(9, 13, 22, .38);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  border-top: 1px solid rgba(255, 255, 255, .06);
+}
+:root[data-theme="light"] .site-footer {
+  background: rgba(255, 255, 255, .55);
+  border-top-color: rgba(0, 0, 0, .06);
+}

@@ -6,6 +6,12 @@ export const movieService = {
     return data;
   },
 
+  // danh sách thể loại có thật trong dữ liệu (cho bộ lọc)
+  getGenres: async (config = {}) => {
+    const { data } = await api.get("/movies/genres", config);
+    return data.genres ?? [];
+  },
+
   // lấy api id Movie
   getMovieById: async (id, config = {}) => {
     const { data } = await api.get(`/movies/${id}`, config);
