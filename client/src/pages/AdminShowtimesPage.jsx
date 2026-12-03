@@ -7,7 +7,7 @@ import Modal from "../components/Modal";
 import EmptyState from "../components/EmptyState";
 import AsyncContent from "../components/AsyncContent";
 
-import { useToast } from "../components/Toast";
+import { useToast } from "../hooks/useToast";
 
 const formatDateTime = (value) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
 const money = (amount) => `${Number(amount).toLocaleString("vi-VN")}₫`;

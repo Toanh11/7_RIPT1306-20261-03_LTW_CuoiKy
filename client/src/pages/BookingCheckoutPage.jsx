@@ -7,7 +7,7 @@ import OrderSummary from "../components/booking/OrderSummary";
 import StepIndicator from "../components/booking/StepIndicator";
 import useCountdownTo from "../hooks/useCountdown";
 import useNotify from "../hooks/useNotify";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import { validateRecipient } from "../components/booking/recipient";
 import {
   applyVoucher,
@@ -25,7 +25,7 @@ import { clearSeats } from "../store/bookingSlice";
 import { ArrowRight } from "lucide-react";
 
 const STEP_NO = { combos: 2, confirm: 3 };
-const MAX_COMBO_QTY = 10;
+const MAX_COMBO_QTY = 20;
 const FIELD_MAP = { customerName: "name", customerContact: "contact" };
 
 const BookingCheckoutPage = () => {
@@ -56,68 +56,85 @@ const BookingCheckoutPage = () => {
     };
 
   const inited = useRef(false);
-  const doneRef = useRef(false); // đơn đã xong/đã thoát: chặn các xử lý hết giờ
+  const doneRef = useRef(false);
   const movieIdRef = useRef(null);
-  movieIdRef.current = showtime?.movieId?._id ?? showtime?.movieId ?? null;
+  useEffect(() => {
+    movieIdRef.current = showtime?.movieId?._id ?? showtime?.movieId ?? null;
+  }, [showtime]);
 
   const leaveToMovie = useCallback(() => {
     dispatch(clearSeats());
     navigate(movieIdRef.current ? `/movies/${movieIdRef.current}` : "/", { replace: true });
   }, [dispatch, navigate]);
 
-  // Tải (hoặc tải lại) trạng thái đơn từ server
+  const requestBookingData = useCallback(async () => {
+    const [bookingResponse, seatsResponse, catalog] = await Promise.all([
+      fetchBooking(bookingId),
+      fetchBookingSeats(bookingId),
+      fetchCombos(),
+    ]);
+    return { bookingResponse, seatsResponse, catalog };
+  }, [bookingId]);
+
+  const applyBookingData = useCallback(({ bookingResponse, seatsResponse, catalog }) => {
+    const bk = bookingResponse.data;
+    if (bk.status !== "PENDING") {
+      doneRef.current = true;
+      if (bk.status !== "CONFIRMED") notify.error("Đơn đặt vé đã hết hạn hoặc đã bị hủy");
+      navigate(bk.status === "CONFIRMED" ? "/my-tickets" : "/", { replace: true });
+      return;
+    }
+
+    setBooking(bk);
+    setSeats(seatsResponse.seats.map((x) => ({
+      seatId: String(x.seatId),
+      seatNumber: x.seatNumber,
+      price: x.price,
+    })).sort((a, c) => a.seatNumber.localeCompare(c.seatNumber, undefined, { numeric: true })));
+    setCatalog(catalog);
+    setDeadline(new Date(bookingResponse.hold_expires_at).getTime());
+    setError("");
+
+    if (!inited.current) {
+      inited.current = true;
+      const sellable = new Set(catalog.map((combo) => String(combo._id)));
+      const current = bk.combos || [];
+      const kept = current.filter((combo) => sellable.has(String(combo.comboId)));
+      if (kept.length < current.length) {
+        notify.error("Một số combo đã ngừng bán và được gỡ khỏi đơn của bạn");
+      }
+      setQty(Object.fromEntries(kept.map((combo) => [String(combo.comboId), combo.quantity])));
+
+      fetchShowtime(bk.showtimeId).then(setShowtime).catch(() => {});
+      fetchAvailableVouchers().then(setVouchers).catch(() => {});
+    }
+  }, [navigate, notify]);
+
+  const handleLoadError = useCallback((error) => {
+    if (error.status === 404 || error.status === 400) {
+      doneRef.current = true;
+      notify.error("Đơn đặt vé không còn hiệu lực hoặc ghế đã hết hạn giữ");
+      leaveToMovie();
+    } else {
+      setError(error.message);
+    }
+  }, [leaveToMovie, notify]);
+
   const load = useCallback(async () => {
     try {
-      const [b, s, cs] = await Promise.all([
-        fetchBooking(bookingId),
-        fetchBookingSeats(bookingId),
-        fetchCombos(),
-      ]);
-      const bk = b.data;
-
-      if (bk.status !== "PENDING") {
-        doneRef.current = true;
-        if (bk.status !== "CONFIRMED") notify.error("Đơn đặt vé đã hết hạn hoặc đã bị hủy");
-        navigate(bk.status === "CONFIRMED" ? "/my-tickets" : "/", { replace: true });
-        return;
-      }
-
-      setBooking(bk);
-      setSeats(s.seats.map((x) => ({ seatId: String(x.seatId), seatNumber: x.seatNumber, price: x.price }))
-        .sort((a, c) => a.seatNumber.localeCompare(c.seatNumber, undefined, { numeric: true })));
-      setCatalog(cs);
-      setDeadline(new Date(b.hold_expires_at).getTime());
-      setError("");
-
-      if (!inited.current) {
-        inited.current = true;
-
-        // Chỉ giữ combo còn bán; combo đã bị tắt sẽ được gỡ khỏi đơn khi lưu ở bước tiếp theo
-        const sellable = new Set(cs.map((c) => String(c._id)));
-        const current = bk.combos || [];
-        const kept = current.filter((c) => sellable.has(String(c.comboId)));
-        if (kept.length < current.length) {
-          notify.error("Một số combo đã ngừng bán và được gỡ khỏi đơn của bạn");
-        }
-        setQty(Object.fromEntries(kept.map((c) => [String(c.comboId), c.quantity])));
-
-        fetchShowtime(bk.showtimeId).then(setShowtime).catch(() => {});
-        fetchAvailableVouchers().then(setVouchers).catch(() => {});
-      }
-    } catch (e) {
-      if (e.status === 404 || e.status === 400) {
-        doneRef.current = true;
-        notify.error("Đơn đặt vé không còn hiệu lực hoặc ghế đã hết hạn giữ");
-        leaveToMovie();
-      } else {
-        setError(e.message);
-      }
+      applyBookingData(await requestBookingData());
+    } catch (error) {
+      handleLoadError(error);
     }
-  }, [bookingId, navigate, notify, leaveToMovie]);
+  }, [applyBookingData, handleLoadError, requestBookingData]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+    requestBookingData()
+      .then((data) => { if (active) applyBookingData(data); })
+      .catch((error) => { if (active) handleLoadError(error); });
+    return () => { active = false; };
+  }, [applyBookingData, handleLoadError, requestBookingData]);
 
   // Hết giờ: bỏ chọn ghế, nhả ghế phía server (best-effort) và về trang phim
   const onExpire = useCallback(() => {

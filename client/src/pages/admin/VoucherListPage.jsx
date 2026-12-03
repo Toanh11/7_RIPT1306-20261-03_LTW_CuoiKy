@@ -4,7 +4,7 @@ import Button from "../../components/Button";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import EmptyState from "../../components/EmptyState";
 import Spinner from "../../components/Spinner";
-import { useToast } from "../../components/Toast";
+import { useToast } from "../../hooks/useToast";
 import { voucherService } from "../../services/voucherService";
 
 const formatDate = (value) => value
@@ -20,20 +20,33 @@ const VoucherListPage = () => {
   const [saving, setSaving] = useState(false);
   const { showToast } = useToast();
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const requestVouchers = useCallback(() => voucherService.getVouchers(), []);
+
+  const applyVouchers = useCallback((result) => {
+    setVouchers(result.vouchers || []);
     setError("");
+  }, []);
+
+  const load = useCallback(async () => {
     try {
-      const result = await voucherService.getVouchers();
-      setVouchers(result.vouchers || []);
+      applyVouchers(await requestVouchers());
     } catch (requestError) {
       setError(requestError.message || "Không tải được mã giảm giá");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyVouchers, requestVouchers]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    requestVouchers()
+      .then((result) => { if (active) applyVouchers(result); })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || "Không tải được mã giảm giá");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [applyVouchers, requestVouchers]);
 
   const deactivate = async () => {
     if (!target) return;
@@ -42,6 +55,7 @@ const VoucherListPage = () => {
       const result = await voucherService.deactivateVoucher(target._id);
       showToast(result.message || "Đã tắt mã giảm giá");
       setTarget(null);
+      setLoading(true);
       await load();
     } catch (requestError) {
       showToast(requestError.message || "Không thể tắt mã giảm giá", "error");

@@ -4,7 +4,7 @@ import Button from "../../components/Button";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import EmptyState from "../../components/EmptyState";
 import Spinner from "../../components/Spinner";
-import { useToast } from "../../components/Toast";
+import { useToast } from "../../hooks/useToast";
 import { roomService } from "../../services/roomService";
 import { Armchair } from "lucide-react";
 
@@ -16,20 +16,33 @@ const RoomListPage = () => {
   const [deleting, setDeleting] = useState(false);
   const { showToast } = useToast();
 
-  const loadRooms = useCallback(async () => {
-    setLoading(true);
+  const requestRooms = useCallback(() => roomService.getRooms({ limit: 100 }), []);
+
+  const applyRooms = useCallback((result) => {
+    setRooms(result.rooms || []);
     setError("");
+  }, []);
+
+  const loadRooms = useCallback(async () => {
     try {
-      const result = await roomService.getRooms({ limit: 100 });
-      setRooms(result.rooms || []);
+      applyRooms(await requestRooms());
     } catch (requestError) {
       setError(requestError.message || "Không tải được danh sách phòng");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyRooms, requestRooms]);
 
-  useEffect(() => { loadRooms(); }, [loadRooms]);
+  useEffect(() => {
+    let active = true;
+    requestRooms()
+      .then((result) => { if (active) applyRooms(result); })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || "Không tải được danh sách phòng");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [applyRooms, requestRooms]);
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -38,6 +51,7 @@ const RoomListPage = () => {
       const result = await roomService.deleteRoom(deleteTarget._id);
       showToast(result.message || "Đã ngừng hoạt động phòng");
       setDeleteTarget(null);
+      setLoading(true);
       await loadRooms();
     } catch (requestError) {
       showToast(requestError.message || "Không thể ngừng hoạt động phòng", "error");

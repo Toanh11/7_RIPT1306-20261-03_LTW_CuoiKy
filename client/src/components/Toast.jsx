@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import ToastContext from "./ToastContext";
 
-const ToastContext = createContext(null);
 let toastId = 0;
 
 const ToastItem = ({ toast, onDismiss }) => {
@@ -40,10 +40,4 @@ export const ToastProvider = ({ children }) => {
       </div>
     </ToastContext.Provider>
   );
-};
-
-export const useToast = () => {
-  const context = useContext(ToastContext);
-  if (!context) throw new Error("useToast phải được dùng bên trong ToastProvider");
-  return context;
 };

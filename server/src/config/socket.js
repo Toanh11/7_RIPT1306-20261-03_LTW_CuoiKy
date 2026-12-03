@@ -53,8 +53,12 @@ export const initSocket = (httpServer, allowedOrigins) => {
     return io;
 };
 
-// Ngắt socket trước server.close(), nếu không kết nối websocket giữ server không đóng được
-export const closeSocket = () => io?.disconnectSockets(true);
+export const closeSocket = () => {
+    if (!io) return;
+    io.disconnectSockets(true);
+    io.engine.close();
+    io = null;
+};
 
 export const emitSeats = (showtimeId, seatIds, status) => {
     io?.to(`showtime:${showtimeId}`).emit("seats:updated", {
