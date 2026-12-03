@@ -50,6 +50,10 @@ const getPendingBookingOrThrow = async ({ bookingId, userId, session }) => {
             409
         );
     }
+    // <-- Chèn thêm 3 dòng này vào trước return booking;
+    if (Date.now() - booking.createdAt.getTime() >= SEAT_HOLD_DURATION_MS) {
+        throw new AppError("Booking đã hết thời gian giữ ghế", 409);
+    }
     return booking;
 };
 
@@ -140,6 +144,7 @@ const syncSeats = async ({ userId, showtimeId, seatIds }) => {
     let result = null;
     let lockedRefs = [];
     let freedRefs = [];
+    let voucherRemoved = false;
 
     try {
         await session.withTransaction(async () => {
@@ -147,6 +152,7 @@ const syncSeats = async ({ userId, showtimeId, seatIds }) => {
             result = null;
             lockedRefs = [];
             freedRefs = [];
+            voucherRemoved = false;
 
             const showtime = await ShowtimeRepository.findOpenById(showtimeId, session);
             if (!showtime) throw new AppError("Suất chiếu không tồn tại hoặc đã đóng bán", 404);
@@ -178,7 +184,7 @@ const syncSeats = async ({ userId, showtimeId, seatIds }) => {
             const currentSeats = current
                 ? await ShowtimeSeatRepository.findSeatsOfBooking(current._id, session)
                 : [];
-            const currentIds = new Set(currentSeats.map((s) => String(s.seatId)));
+            const currentIds = new Set(currentSeats.map((s) => String(s.seatId).toLowerCase()));
             const wantedSet = new Set(wanted);
             const removeIds = [...currentIds].filter((id) => !wantedSet.has(id));
             const addIds = wanted.filter((id) => !currentIds.has(id));
@@ -209,7 +215,7 @@ const syncSeats = async ({ userId, showtimeId, seatIds }) => {
             }
 
             const keptAmount = currentSeats
-                .filter((seat) => wantedSet.has(String(seat.seatId)))
+                .filter((seat) => wantedSet.has(String(seat.seatId).toLowerCase()))
                 .reduce((sum, seat) => sum + seat.price, 0);
             const ticketAmount = keptAmount + addSeats.reduce((sum, seat) => sum + seat.price, 0);
 
@@ -276,12 +282,14 @@ const syncSeats = async ({ userId, showtimeId, seatIds }) => {
             // Booking đã có từ trước: tính lại tiền vé, tổng tiền và voucher
             if (current) {
                 const subtotal = ticketAmount + current.comboAmount;
-                const { voucherFields, discountAmount } = await repriceVoucher({
+                const { voucherFields, discountAmount, removed } = await repriceVoucher({
                     booking: current,
                     subtotal,
                     userId,
                     session,
                 });
+                voucherRemoved = removed;
+
                 booking = await BookingRepository.updatePricing({
                     bookingId: current._id,
                     userId,
@@ -308,11 +316,17 @@ const syncSeats = async ({ userId, showtimeId, seatIds }) => {
         if (freed.length > 0) emitSeatRefs(freed, "AVAILABLE");
         if (lockedRefs.length > 0) emitSeatRefs(lockedRefs, "LOCKED");
 
+        const message = !wanted.length
+            ? "Đã bỏ chọn ghế"
+            : voucherRemoved
+                ? "Đã cập nhật ghế đang giữ, voucher không còn đủ điều kiện nên đã được gỡ"
+                : "Đã cập nhật ghế đang giữ";
+
         return {
             booking: result.booking,
             hold_expires_at: result.holdUntil,
             seat_ids: wanted,
-            message: wanted.length ? "Đã cập nhật ghế đang giữ" : "Đã bỏ chọn ghế",
+            message,
         };
     } finally {
         await session.endSession();
@@ -320,7 +334,6 @@ const syncSeats = async ({ userId, showtimeId, seatIds }) => {
 };
 
 // items: [{ comboId, quantity }]  (gửi mảng rỗng để xóa hết combo)
-
 const setCombos = async ({ bookingId, userId, items }) => {
     const session = await mongoose.startSession();
     let updated;
@@ -345,20 +358,6 @@ const setCombos = async ({ bookingId, userId, items }) => {
                 session,
             });
             voucherRemoved = removed;
-
-            const updated = await BookingRepository.confirmBooking(
-                bookingId,
-                {
-                    ...calculateTotals({
-                        ticketAmount: booking.ticketAmount,
-                        comboAmount: booking.comboAmount,
-                        discountAmount,
-                    }),
-                    ...info,
-                    confirmedAt: new Date(),
-                },
-                session
-            );
 
             updated = await BookingRepository.updatePricing({
                 bookingId,
@@ -442,6 +441,7 @@ const removeVoucher = async ({ bookingId, userId }) => {
     try {
         await session.withTransaction(async () => {
             const booking = await getPendingBookingOrThrow({ bookingId, userId, session });
+            await assertSeatsStillHeld({ bookingId, userId, session });
 
             updated = await BookingRepository.updatePricing({
                 bookingId,
@@ -512,8 +512,12 @@ const confirmBooking = async ({ bookingId, userId, recipient }) => {
             if (booking.status !== "PENDING") {
                 throw new AppError("Booking đã bị hủy hoặc hết thời gian giữ ghế", 409);
             }
+            if (Date.now() - booking.createdAt.getTime() >= SEAT_HOLD_DURATION_MS) {
+                throw new AppError("Booking đã hết thời gian giữ ghế", 409);
+            }
+
             // Suất đã bắt đầu hoặc đã bị hủy thì không cho chốt đơn
-            const showtime = await Showtime.findById(booking.showtimeId).session(session);
+            const showtime = await ShowtimeRepository.findById(booking.showtimeId, session);
             if (!showtime || showtime.status !== "scheduled" || showtime.startTime <= new Date()) {
                 throw new AppError("Suất chiếu đã bắt đầu hoặc đã đóng bán", 409);
             }
@@ -565,6 +569,7 @@ const confirmBooking = async ({ bookingId, userId, recipient }) => {
                         discountAmount,
                     }),
                     ...info,
+                    confirmedAt: new Date(),
                 },
                 session
             );
