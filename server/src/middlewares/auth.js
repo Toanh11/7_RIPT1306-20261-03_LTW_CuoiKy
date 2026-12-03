@@ -7,11 +7,13 @@ import {
 
 const getJwtSecret = () => process.env.ACCESS_TOKEN_SECRET || process.env.JWT_SECRET;
 
+const reject = (res, status, message) => res.status(status).json({ success: false, message });
+
 const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json({ message: "Thiếu Bearer token" });
+    return reject(res, 401, "Thiếu Bearer token");
   }
 
   const secret = getJwtSecret();
@@ -28,7 +30,7 @@ const verifyToken = async (req, res, next) => {
       || !mongoose.isValidObjectId(decoded.tokenId)
       || decoded.tokenType === "refresh"
     ) {
-      return res.status(401).json({ message: "Token không hợp lệ hoặc đã hết hạn" });
+      return reject(res, 401, "Token không hợp lệ hoặc đã hết hạn");
     }
 
     const session = await findActiveRefreshSession({
@@ -38,12 +40,12 @@ const verifyToken = async (req, res, next) => {
       expiresAt: { $gt: new Date() },
     });
     if (!session) {
-      return res.status(401).json({ message: "Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi" });
+      return reject(res, 401, "Phiên đăng nhập không hợp lệ hoặc đã bị thu hồi");
     }
 
     const user = await findUserById(decoded.id, { select: "_id role isActive" });
     if (!user || !user.isActive) {
-      return res.status(401).json({ message: "Tài khoản không tồn tại hoặc đã bị khóa" });
+      return reject(res, 401, "Tài khoản không tồn tại hoặc đã bị khóa");
     }
 
     req.user = {
@@ -55,36 +57,23 @@ const verifyToken = async (req, res, next) => {
     return next();
   } catch (error) {
     if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {
-      return res.status(401).json({ message: "Token không hợp lệ hoặc đã hết hạn" });
+      return reject(res, 401, "Token không hợp lệ hoặc đã hết hạn");
     }
     return next(error);
   }
 };
 
-const requireRole = (role) => {
-  return (req, res, next) => {
-    if (!req.user) {
-      return res.status(401).json({ message: "Chưa xác thực người dùng" });
-    }
-
-    if (req.user.role !== role) {
-      return res.status(403).json({ message: "Bạn không có quyền thực hiện hành động này" });
-    }
-
-    return next();
-  };
+const requireRole = (role) => (req, res, next) => {
+  if (!req.user) return reject(res, 401, "Chưa xác thực người dùng");
+  if (req.user.role !== role) return reject(res, 403, "Bạn không có quyền thực hiện hành động này");
+  return next();
 };
+
 const requireCustomer = (req, res, next) => {
-  if (!req.user) {
-    return res.status(401).json({ message: "Chưa xác thực người dùng" });
-  }
-
+  if (!req.user) return reject(res, 401, "Chưa xác thực người dùng");
   if (req.user.role === "admin") {
-    return res.status(403).json({
-      message: "Tài khoản quản trị không thể đặt vé hoặc xem vé của khách",
-    });
+    return reject(res, 403, "Tài khoản quản trị không thể đặt vé hoặc xem vé của khách");
   }
-
   return next();
 };
 
@@ -99,4 +88,4 @@ const optionalAuth = (req, res, next) => {
   return verifyToken(req, guestRes, next);
 };
 
-export { verifyToken, requireRole, optionalAuth , requireCustomer };
+export { verifyToken, requireRole, optionalAuth, requireCustomer };

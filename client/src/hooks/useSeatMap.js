@@ -13,7 +13,7 @@ const applyUpdate = (seats, { seatIds, status }, owned) => {
     });
 };
 
-export default function useSeatMap(showtimeId, ownedRef) {
+export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
     const [seats, setSeats] = useState([]);
     const [myHold, setMyHold] = useState(null); // { booking_id, hold_expires_at } | null
     const [loading, setLoading] = useState(true);
@@ -21,7 +21,8 @@ export default function useSeatMap(showtimeId, ownedRef) {
 
     const requestRef = useRef(0);    // chỉ lần tải mới nhất được ghi vào state
     const pendingRef = useRef(null); // sự kiện socket đến lúc đang tải, phát lại sau khi tải xong
-
+    const onCancelledRef = useRef(onCancelled);
+    onCancelledRef.current = onCancelled;
     // Trả về { seats, myHold } khi thành công, null khi lỗi hoặc đã bị lần tải khác thay thế
     const reload = useCallback(async () => {
         const id = ++requestRef.current;

@@ -91,7 +91,16 @@ const BookingCheckoutPage = () => {
 
       if (!inited.current) {
         inited.current = true;
-        setQty(Object.fromEntries((bk.combos || []).map((c) => [String(c.comboId), c.quantity])));
+
+        // Chỉ giữ combo còn bán; combo đã bị tắt sẽ được gỡ khỏi đơn khi lưu ở bước tiếp theo
+        const sellable = new Set(cs.map((c) => String(c._id)));
+        const current = bk.combos || [];
+        const kept = current.filter((c) => sellable.has(String(c.comboId)));
+        if (kept.length < current.length) {
+          notify.error("Một số combo đã ngừng bán và được gỡ khỏi đơn của bạn");
+        }
+        setQty(Object.fromEntries(kept.map((c) => [String(c.comboId), c.quantity])));
+
         fetchShowtime(bk.showtimeId).then(setShowtime).catch(() => {});
         fetchAvailableVouchers().then(setVouchers).catch(() => {});
       }

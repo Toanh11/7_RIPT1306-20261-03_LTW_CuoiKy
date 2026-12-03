@@ -1,12 +1,49 @@
 import { Server } from "socket.io";
+import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+import { findActiveRefreshSession, findUserById } from "../repositories/auth.repository.js";
 
 let io = null;
+const MAX_ROOMS_PER_SOCKET = 3;
+
+const authenticateSocket = async (socket, next) => {
+    try {
+        const token = socket.handshake.auth?.token;
+        const secret = process.env.ACCESS_TOKEN_SECRET || process.env.JWT_SECRET;
+        if (typeof token !== "string" || !secret) return next(new Error("unauthorized"));
+
+        const decoded = jwt.verify(token, secret);
+        if (!decoded?.id || !mongoose.isValidObjectId(decoded.tokenId) || decoded.tokenType === "refresh") {
+            return next(new Error("unauthorized"));
+        }
+
+        const session = await findActiveRefreshSession({
+            _id: decoded.tokenId,
+            userId: decoded.id,
+            revokedAt: null,
+            expiresAt: { $gt: new Date() },
+        });
+        if (!session) return next(new Error("unauthorized"));
+
+        const user = await findUserById(decoded.id, { select: "_id role isActive" });
+        if (!user || !user.isActive) return next(new Error("unauthorized"));
+
+        socket.data.user = { id: String(user._id), role: user.role };
+        return next();
+    } catch {
+        return next(new Error("unauthorized")); // token sai hoặc hết hạn
+    }
+};
 
 export const initSocket = (httpServer, allowedOrigins) => {
     io = new Server(httpServer, { cors: { origin: allowedOrigins } });
+    io.use(authenticateSocket);
+
     io.on("connection", (socket) => {
         socket.on("showtime:join", (id) => {
-            if (typeof id === "string" && id.length <= 64) socket.join(`showtime:${id}`);
+            if (typeof id !== "string" || !mongoose.isObjectIdOrHexString(id)) return;
+            if (socket.rooms.size - 1 >= MAX_ROOMS_PER_SOCKET) return; // rooms gồm cả phòng riêng của socket
+            socket.join(`showtime:${id}`);
         });
         socket.on("showtime:leave", (id) => {
             if (typeof id === "string") socket.leave(`showtime:${id}`);
@@ -14,9 +51,6 @@ export const initSocket = (httpServer, allowedOrigins) => {
     });
     return io;
 };
-
-// Ngắt socket trước server.close(), nếu không kết nối websocket giữ server không đóng được
-export const closeSocket = () => io?.disconnectSockets(true);
 
 export const emitSeats = (showtimeId, seatIds, status) => {
     io?.to(`showtime:${showtimeId}`).emit("seats:updated", {
@@ -35,4 +69,8 @@ export const emitSeatRefs = (refs, status) => {
         groups.get(key).push(seatId);
     }
     for (const [showtimeId, seatIds] of groups) emitSeats(showtimeId, seatIds, status);
+};
+
+export const emitShowtimeCancelled = (showtimeId) => {
+    io?.to(`showtime:${showtimeId}`).emit("showtime:cancelled", { showtimeId: String(showtimeId) });
 };

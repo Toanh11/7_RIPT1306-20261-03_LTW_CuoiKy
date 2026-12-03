@@ -1,4 +1,5 @@
 import Joi from "joi";
+import AppError from "../utils/AppError.js";
 
 const messages = {
   "any.required": "{{#label}} là bắt buộc",
@@ -40,10 +41,11 @@ export const validate = (schema, source = "body") => {
     const { error, value } = schema.validate(req[source] ?? {}, options);
 
     if (error) {
-      return res.status(400).json({
-        message: "Dữ liệu không hợp lệ",
-        errors: error.details.map((d) => ({ field: d.path.join("."), message: d.message })),
-      });
+      return next(
+        new AppError("Dữ liệu không hợp lệ", 400, {
+          errors: error.details.map((d) => ({ field: d.path.join("."), message: d.message })),
+        })
+      );
     }
 
     req.validated = { ...req.validated, [source]: value };

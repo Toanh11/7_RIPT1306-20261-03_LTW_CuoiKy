@@ -9,6 +9,7 @@ import TicketRepository from "../repositories/ticket.repository.js";
 import ShowtimeSeatService from "./showtimeSeat.service.js";
 import VoucherService from "./voucher.service.js";
 import AppError from "../utils/AppError.js";
+import { emitShowtimeCancelled } from "../config/socket.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -140,7 +141,8 @@ const cancelShowtime = async (showtimeId) => {
                 throw new AppError("Suất chiếu đã thay đổi, vui lòng thử lại", 409);
             }
         });
-
+        
+        emitShowtimeCancelled(showtimeId); // SAU khi commit
         return getShowtime(showtimeId);
     } finally {
         await session.endSession();

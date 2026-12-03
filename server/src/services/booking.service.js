@@ -526,6 +526,11 @@ const confirmBooking = async ({ bookingId, userId, recipient }) => {
             if (booking.status !== "PENDING") {
                 throw new AppError("Booking đã bị hủy hoặc hết thời gian giữ ghế", 409);
             }
+            // Suất đã bắt đầu hoặc đã bị hủy thì không cho chốt đơn
+            const showtime = await ShowtimeRepository.findById(booking.showtimeId, session);
+            if (!showtime || showtime.status !== "scheduled" || showtime.startTime <= new Date()) {
+                throw new AppError("Suất chiếu đã bắt đầu hoặc đã đóng bán", 409);
+            }
 
             const expectedCount = await ShowtimeSeatRepository.countSeatsByBooking(bookingId, session);
             if (expectedCount === 0) throw new AppError("Booking không có ghế", 400);

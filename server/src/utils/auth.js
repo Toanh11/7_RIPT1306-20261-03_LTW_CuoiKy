@@ -1,11 +1,11 @@
+import AppError from "../utils/AppError.js";
+
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const otpPattern = /^\d{6}$/;
-
-class AuthServiceError extends Error {
+class AuthServiceError extends AppError {
   constructor(status, message) {
-    super(message);
+    super(message, status);
     this.name = "AuthServiceError";
-    this.status = status;
   }
 }
 
