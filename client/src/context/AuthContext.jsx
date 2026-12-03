@@ -4,6 +4,7 @@ import {
   setUnauthorizedHandler,
   TOKEN_KEY,
 } from "../services/api";
+import { disconnectSocket } from "../services/socket";
 import AuthContext from "./AuthContext";
 
 const LEGACY_REFRESH_TOKEN_KEY = "refreshToken";
@@ -19,6 +20,7 @@ export const AuthProvider = ({ children }) => {
 
   const clearSession = useCallback(() => {
     clearStoredSession();
+    disconnectSocket(); // tránh socket cũ còn sống với phiên đã đăng xuất
     setUser(null);
   }, []);
 

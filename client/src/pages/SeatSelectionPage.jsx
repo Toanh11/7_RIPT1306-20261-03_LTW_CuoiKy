@@ -25,7 +25,8 @@ const SeatSelectionPage = () => {
     const selectedIds = useMemo(() => new Set(selected.map((s) => s.seatId)), [selected]);
     const total = useMemo(() => selected.reduce((sum, s) => sum + s.price, 0), [selected]);
 
-    const [showtime, setShowtime] = useState(null);
+    const [showtimeState, setShowtimeState] = useState(() => ({ showtimeId, showtime: null }));
+    const showtime = showtimeState.showtimeId === showtimeId ? showtimeState.showtime : null;
     const [holdState, setHoldState] = useState(() => ({ showtimeId, hold: null }));
     const hold = holdState.showtimeId === showtimeId ? holdState.hold : null;
     const setHold = useCallback(
@@ -53,7 +54,8 @@ const SeatSelectionPage = () => {
                 .filter((s) => s.is_mine)
                 .map((s) => ({ seatId: String(s.seat_id), seatNumber: s.seat_number, price: s.price }));
             selectedRef.current = mineSeats;
-            ownedRef.current = new Set(mineSeats.map((s) => s.seatId));
+            const mineIds = new Set(mineSeats.map((s) => s.seatId));
+            ownedRef.current = mineIds;
             dispatch(setSelectedSeats(mineSeats));
             setHold(
                 mine
@@ -64,6 +66,14 @@ const SeatSelectionPage = () => {
         [dispatch, setHold]
     );
 
+    const handleShowtimeCancelled = useCallback(() => {
+        selectedRef.current = [];
+        ownedRef.current = new Set();
+        dispatch(clearSeats());
+        notify.error("Suất chiếu đã bị rạp hủy");
+        navigate("/", { replace: true });
+    }, [dispatch, navigate, notify]);
+
     const onMapLoaded = useCallback(
         ({ seats: loadedSeats, myHold: loadedHold }) => adopt(loadedSeats, loadedHold),
         [adopt]
@@ -71,14 +81,19 @@ const SeatSelectionPage = () => {
     const { seats, loading, error, reload } = useSeatMap(
         showtimeId,
         ownedRef,
-        onMapLoaded
+        onMapLoaded,
+        handleShowtimeCancelled
     );
 
     // Vào trang thì bắt đầu sạch; rời trang chỉ bỏ trạng thái hiển thị (ghế vẫn được giữ tới hết hạn)
     useEffect(() => {
         dispatch(clearSeats());
         let active = true;
-        fetchShowtime(showtimeId).then((s) => active && setShowtime(s)).catch(() => {});
+        fetchShowtime(showtimeId)
+            .then((showtimeData) => {
+                if (active) setShowtimeState({ showtimeId, showtime: showtimeData });
+            })
+            .catch(() => {});
         return () => {
             active = false;
             dispatch(clearSeats());

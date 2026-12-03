@@ -2,18 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSeatMap } from "../services/bookingService";
 import { getSocket } from "../services/socket";
 
-// owned: Set id ghế mình đang chọn. Sự kiện LOCKED của chính mình không được làm mất is_mine
 const applyUpdate = (seats, { seatIds, status }, owned) => {
     const ids = new Set(seatIds);
-    return seats.map((s) => {
-        const id = String(s.seat_id);
-        if (!ids.has(id)) return s;
-        const mine = status === "LOCKED" && (owned?.has(id) || s.is_mine);
-        return { ...s, status, is_mine: Boolean(mine) };
+    return seats.map((seat) => {
+        const id = String(seat.seat_id);
+        if (!ids.has(id)) return seat;
+        const mine = status === "LOCKED" && (owned?.has(id) || seat.is_mine);
+        return { ...seat, status, is_mine: Boolean(mine) };
     });
 };
 
-export default function useSeatMap(showtimeId, ownedRef, onLoaded) {
+export default function useSeatMap(showtimeId, ownedRef, onLoaded, onCancelled) {
     const [mapState, setMapState] = useState(() => ({
         showtimeId,
         seats: [],
@@ -25,9 +24,18 @@ export default function useSeatMap(showtimeId, ownedRef, onLoaded) {
         ? mapState
         : { showtimeId, seats: [], myHold: null, loading: true, error: "" };
 
-    const requestRef = useRef(0);    // chỉ lần tải mới nhất được ghi vào state
-    const pendingRef = useRef(null); // sự kiện socket đến lúc đang tải, phát lại sau khi tải xong
-    // Trả về { seats, myHold } khi thành công, null khi lỗi hoặc đã bị lần tải khác thay thế
+    const requestRef = useRef(0);
+    const pendingRef = useRef(null);
+    const latestOwnedRef = useRef(ownedRef);
+    const onLoadedRef = useRef(onLoaded);
+    const onCancelledRef = useRef(onCancelled);
+
+    useEffect(() => {
+        latestOwnedRef.current = ownedRef;
+        onLoadedRef.current = onLoaded;
+        onCancelledRef.current = onCancelled;
+    }, [ownedRef, onLoaded, onCancelled]);
+
     const reload = useCallback(async () => {
         const id = ++requestRef.current;
         pendingRef.current = [];
@@ -35,76 +43,73 @@ export default function useSeatMap(showtimeId, ownedRef, onLoaded) {
             const data = await fetchSeatMap(showtimeId);
             if (id !== requestRef.current) return null;
             const merged = pendingRef.current.reduce(
-                (acc, evt) => applyUpdate(acc, evt, ownedRef?.current),
+                (seats, event) => applyUpdate(seats, event, latestOwnedRef.current?.current),
                 data.seats
             );
-            const hold = data.my_hold ?? null;
+            const myHold = data.my_hold ?? null;
             setMapState({
                 showtimeId,
                 seats: merged,
-                myHold: hold,
+                myHold,
                 loading: false,
                 error: "",
             });
-            onLoaded?.({ seats: merged, myHold: hold });
-            return { seats: merged, myHold: hold };
-        } catch (e) {
+            onLoadedRef.current?.({ seats: merged, myHold });
+            return { seats: merged, myHold };
+        } catch (error) {
             if (id !== requestRef.current) return null;
             setMapState({
                 showtimeId,
                 seats: [],
                 myHold: null,
                 loading: false,
-                error: e.message || "Không tải được sơ đồ ghế",
+                error: error.message || "Không tải được sơ đồ ghế",
             });
             return null;
         } finally {
-            if (id === requestRef.current) {
-                pendingRef.current = null;
-            }
+            if (id === requestRef.current) pendingRef.current = null;
         }
-    }, [showtimeId, ownedRef, onLoaded]);
+    }, [showtimeId]);
 
     useEffect(() => {
         const socket = getSocket();
         const room = String(showtimeId);
         const join = () => socket.emit("showtime:join", room);
 
-        const onUpdate = (evt) => {
-            if (evt.showtimeId !== room) return;
-            pendingRef.current?.push(evt);
+        const onUpdate = (event) => {
+            if (event.showtimeId !== room) return;
+            pendingRef.current?.push(event);
             setMapState((previous) => {
                 const base = previous.showtimeId === showtimeId
                     ? previous
                     : { showtimeId, seats: [], myHold: null, loading: true, error: "" };
                 return {
                     ...base,
-                    seats: applyUpdate(base.seats, evt, ownedRef?.current),
+                    seats: applyUpdate(base.seats, event, latestOwnedRef.current?.current),
                 };
             });
         };
+        const onShowtimeCancelled = (event) => {
+            if (event.showtimeId === room) onCancelledRef.current?.();
+        };
 
         join();
-        reload(); // tải sơ đồ sau khi đã vào phòng
-        socket.on("connect", join);        // vào lại phòng sau khi nối lại
-        socket.io.on("reconnect", reload); // bù lại event bị lỡ lúc mất kết nối
+        reload();
+        socket.on("connect", join);
+        socket.io.on("reconnect", reload);
         socket.on("seats:updated", onUpdate);
+        socket.on("showtime:cancelled", onShowtimeCancelled);
 
         return () => {
-            requestRef.current += 1; // hủy kết quả của lần tải đang bay
+            requestRef.current += 1;
             pendingRef.current = null;
             socket.emit("showtime:leave", room);
             socket.off("connect", join);
             socket.io.off("reconnect", reload);
             socket.off("seats:updated", onUpdate);
+            socket.off("showtime:cancelled", onShowtimeCancelled);
         };
-    }, [showtimeId, reload, ownedRef]);
+    }, [showtimeId, reload]);
 
-    return {
-        seats: currentMap.seats,
-        myHold: currentMap.myHold,
-        loading: currentMap.loading,
-        error: currentMap.error,
-        reload,
-    };
+    return { ...currentMap, reload };
 }

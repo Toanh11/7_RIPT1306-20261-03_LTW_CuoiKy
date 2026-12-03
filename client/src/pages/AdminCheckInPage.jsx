@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import QrScanner from "../components/QrScanner";
 import { checkInService } from "../services/checkInService";
 import { useToast } from "../hooks/useToast";

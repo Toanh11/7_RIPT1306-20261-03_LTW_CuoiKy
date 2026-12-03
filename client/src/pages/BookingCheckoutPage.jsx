@@ -25,7 +25,7 @@ import { clearSeats } from "../store/bookingSlice";
 import { ArrowRight } from "lucide-react";
 
 const STEP_NO = { combos: 2, confirm: 3 };
-const MAX_COMBO_QTY = 10;
+const MAX_COMBO_QTY = 20;
 const FIELD_MAP = { customerName: "name", customerContact: "contact" };
 
 const BookingCheckoutPage = () => {
@@ -56,9 +56,8 @@ const BookingCheckoutPage = () => {
     };
 
   const inited = useRef(false);
-  const doneRef = useRef(false); // đơn đã xong/đã thoát: chặn các xử lý hết giờ
+  const doneRef = useRef(false);
   const movieIdRef = useRef(null);
-
   useEffect(() => {
     movieIdRef.current = showtime?.movieId?._id ?? showtime?.movieId ?? null;
   }, [showtime]);
