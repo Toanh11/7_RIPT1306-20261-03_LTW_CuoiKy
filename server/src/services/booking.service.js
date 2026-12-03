@@ -21,7 +21,6 @@ const CANCEL_CUTOFF_HOURS = CANCEL_BEFORE_SHOWTIME_MS / (60 * 60 * 1000);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^(?:0|\+84|84)\d{9}$/;
 
-/* ---------------- Helpers ---------------- */
 
 // Chặt hơn isValidObjectId (không nhận chuỗi 12 ký tự bất kỳ hoặc số)
 const isId = (value) => mongoose.isObjectIdOrHexString(value);
@@ -121,13 +120,6 @@ const repriceVoucher = async ({ booking, subtotal, userId, session }) => {
         return { ...none, removed: true };
     }
 };
-
-/* ---------------- 1. Giữ ghế ---------------- */
-// Đồng bộ danh sách ghế muốn giữ của user ở một suất chiếu:
-// - Lần chọn đầu tạo booking PENDING và bắt đầu tính giờ; các lần sau KHÔNG gia hạn.
-// - Ghế thêm vào được khóa tới đúng hạn của booking; ghế bỏ chọn được nhả ngay.
-// - Danh sách rỗng thì hủy booking và nhả hết ghế.
-// Idempotent: gửi lại cùng danh sách thì không đổi gì.
 
 const syncSeats = async ({ userId, showtimeId, seatIds }) => {
     if (
@@ -327,7 +319,6 @@ const syncSeats = async ({ userId, showtimeId, seatIds }) => {
     }
 };
 
-/* ---------------- 2. Chọn combo ---------------- */
 // items: [{ comboId, quantity }]  (gửi mảng rỗng để xóa hết combo)
 
 const setCombos = async ({ bookingId, userId, items }) => {
@@ -355,20 +346,19 @@ const setCombos = async ({ bookingId, userId, items }) => {
             });
             voucherRemoved = removed;
 
-            updated = await BookingRepository.updatePricing({
+            const updated = await BookingRepository.confirmBooking(
                 bookingId,
-                userId,
-                fields: {
-                    combos: lines,
-                    ...voucherFields,
+                {
                     ...calculateTotals({
                         ticketAmount: booking.ticketAmount,
-                        comboAmount,
+                        comboAmount: booking.comboAmount,
                         discountAmount,
                     }),
+                    ...info,
+                    confirmedAt: new Date(),
                 },
-                session,
-            });
+                session
+            );
 
             updated = await BookingRepository.updatePricing({
                 bookingId,
@@ -400,7 +390,6 @@ const setCombos = async ({ bookingId, userId, items }) => {
     }
 };
 
-/* ---------------- 3. Áp / gỡ voucher ---------------- */
 
 const applyVoucher = async ({ bookingId, userId, code }) => {
     if (!code || typeof code !== "string") {
@@ -478,9 +467,6 @@ const removeVoucher = async ({ bookingId, userId }) => {
     }
 };
 
-/* ---------------- 4. Xác nhận ---------------- */
-// Tạo n vé (n = số ghế) cùng 1 booking, trong cùng transaction với chốt ghế và voucher.
-// Idempotent: gọi lại khi booking đã CONFIRMED thì trả thành công, không tạo vé lần nữa.
 
 // Kiểm tra và chuẩn hóa thông tin nhận vé; không tin dữ liệu client
 const parseRecipient = (input) => {
@@ -527,7 +513,7 @@ const confirmBooking = async ({ bookingId, userId, recipient }) => {
                 throw new AppError("Booking đã bị hủy hoặc hết thời gian giữ ghế", 409);
             }
             // Suất đã bắt đầu hoặc đã bị hủy thì không cho chốt đơn
-            const showtime = await ShowtimeRepository.findById(booking.showtimeId, session);
+            const showtime = await Showtime.findById(booking.showtimeId).session(session);
             if (!showtime || showtime.status !== "scheduled" || showtime.startTime <= new Date()) {
                 throw new AppError("Suất chiếu đã bắt đầu hoặc đã đóng bán", 409);
             }
@@ -626,12 +612,6 @@ const confirmBooking = async ({ bookingId, userId, recipient }) => {
     }
 };
 
-/* ---------------- 5. Hủy cả booking ---------------- */
-// PENDING: nhả ghế đang giữ.
-// CONFIRMED: chỉ hủy khi còn cách giờ chiếu ít nhất CANCEL_BEFORE_SHOWTIME_MS,
-// nhả ghế, hủy vé, hoàn lượt voucher.
-// CANCELLED: trả thành công (idempotent, vì job dọn dẹp có thể đã hủy trước).
-
 const cancelBooking = async ({ bookingId, userId }) => {
     if (!isId(bookingId)) {
         throw new AppError("Booking không hợp lệ", 400);
@@ -719,7 +699,6 @@ const cancelBooking = async ({ bookingId, userId }) => {
     }
 };
 
-/* ---------------- 6. Vé của tôi ---------------- */
 
 const getMyTickets = async ({ userId, page = 1, limit = 100 }) => {
     const ticketsPage = Number(page);

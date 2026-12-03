@@ -181,7 +181,11 @@ const createCatalogController = (Model, type, searchableFields) => {
     const item = await Model.findById(req.params.id);
     if (!item) return res.status(404).json({ message: `Không tìm thấy ${type === "movies" ? "phim" : "phòng chiếu"}` });
     const referenceField = type === "movies" ? "movieId" : "roomId";
-    if (await Showtime.exists({ [referenceField]: item._id })) {
+    if (await Showtime.exists({
+      [referenceField]: item._id,
+      status: "scheduled",
+      startTime: { $gt: new Date() },
+    })) {
       return res.status(409).json({
         message: `Không thể xóa ${type === "movies" ? "phim" : "phòng chiếu"} đã có suất chiếu`,
       });

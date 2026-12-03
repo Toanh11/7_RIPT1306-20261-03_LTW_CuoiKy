@@ -10,6 +10,7 @@ import EmptyState from "../components/EmptyState";
 import AsyncContent from "../components/AsyncContent";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_DAYS = 366;
 const todayVN = () => new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const addDays = (day, n) => new Date(new Date(`${day}T00:00:00Z`).getTime() + n * DAY_MS).toISOString().slice(0, 10);
 const daysBetween = (from, to) => Math.round((new Date(`${to}T00:00:00Z`) - new Date(`${from}T00:00:00Z`)) / DAY_MS) + 1;
@@ -54,7 +55,9 @@ const AdminStatsPage = () => {
   const [customTo, setCustomTo] = useState("");
   const [unit, setUnit] = useState(null); // null = tự chọn theo độ dài khoảng
 
-  const customValid = preset === "custom" && customFrom && customTo && customFrom <= customTo;
+  const rangeOk = Boolean(customFrom && customTo && customFrom <= customTo);
+  const tooLong = preset === "custom" && rangeOk && daysBetween(customFrom, customTo) > MAX_DAYS;
+  const customValid = preset === "custom" && rangeOk && !tooLong;
   const usedPreset = PRESETS.find((item) => item.value === (preset === "custom" ? "30d" : preset));
   const { from, to } = customValid ? { from: customFrom, to: customTo } : usedPreset.range(todayVN());
   const days = daysBetween(from, to);
@@ -94,101 +97,101 @@ const AdminStatsPage = () => {
         const prev = previous.data?.total;
         return (
           <>
-        <div className="kpis">
-          <StatCard label="Tổng doanh thu" value={money(total.revenue)} delta={prev ? delta(total.revenue, prev.revenue) : null} />
-          <StatCard label="Vé bán ra" value={total.ticketCount.toLocaleString("vi-VN")} delta={prev ? delta(total.ticketCount, prev.ticketCount) : null} />
-          <StatCard label="Số đơn đặt vé" value={total.bookingCount.toLocaleString("vi-VN")} delta={prev ? delta(total.bookingCount, prev.bookingCount) : null} />
-          <StatCard label="Doanh thu trung bình mỗi ngày" value={money(Math.round(total.revenue / days))} delta={prev ? delta(total.revenue, prev.revenue) : null} />
-        </div>
+            <div className="kpis">
+              <StatCard label="Tổng doanh thu" value={money(total.revenue)} delta={prev ? delta(total.revenue, prev.revenue) : null} />
+              <StatCard label="Vé bán ra" value={total.ticketCount.toLocaleString("vi-VN")} delta={prev ? delta(total.ticketCount, prev.ticketCount) : null} />
+              <StatCard label="Số đơn đặt vé" value={total.bookingCount.toLocaleString("vi-VN")} delta={prev ? delta(total.bookingCount, prev.bookingCount) : null} />
+              <StatCard label="Doanh thu trung bình mỗi ngày" value={money(Math.round(total.revenue / days))} delta={prev ? delta(total.revenue, prev.revenue) : null} />
+            </div>
 
-        <div className="charts">
-          <StatPanel title={`Doanh thu theo ${effectiveUnit === "month" ? "tháng" : "ngày"}`}>
-            <AreaChart
-              data={series.map((row) => ({ label: row.label, value: row.revenue }))}
-              formatValue={money}
-              ariaLabel={`Biểu đồ doanh thu theo ${effectiveUnit === "month" ? "tháng" : "ngày"}, từ ${fullDay(from)} đến ${fullDay(to)}`}
-            />
-          </StatPanel>
-          <StatPanel title="Doanh thu theo phim">
-            <BarChart
-              data={topMovies.map((movie) => ({ label: movie.title, value: movie.revenue }))}
-              formatValue={money}
-              ariaLabel="Biểu đồ doanh thu theo phim"
-            />
-          </StatPanel>
-        </div>
+            <div className="charts">
+              <StatPanel title={`Doanh thu theo ${effectiveUnit === "month" ? "tháng" : "ngày"}`}>
+                <AreaChart
+                  data={series.map((row) => ({ label: row.label, value: row.revenue }))}
+                  formatValue={money}
+                  ariaLabel={`Biểu đồ doanh thu theo ${effectiveUnit === "month" ? "tháng" : "ngày"}, từ ${fullDay(from)} đến ${fullDay(to)}`}
+                />
+              </StatPanel>
+              <StatPanel title="Doanh thu theo phim">
+                <BarChart
+                  data={topMovies.map((movie) => ({ label: movie.title, value: movie.revenue }))}
+                  formatValue={money}
+                  ariaLabel="Biểu đồ doanh thu theo phim"
+                />
+              </StatPanel>
+            </div>
 
-        <div className="panels">
-          <StatPanel title="Top phim">
-            {topMovies.length === 0 ? (
-              <p className="muted">Chưa có giao dịch trong khoảng này.</p>
-            ) : (
-              <ol className="panel-list">
-                {topMovies.slice(0, 5).map((movie, index) => (
-                  <li key={movie.movieId}>
-                    <span>
-                      <span className="rank">{index + 1}</span>
-                      {movie.title}
-                    </span>
-                    <strong>{money(movie.revenue)}</strong>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </StatPanel>
-
-          <StatPanel title="Ngày cao điểm">
-            {peakDays.length === 0 ? (
-              <p className="muted">Chưa có giao dịch trong khoảng này.</p>
-            ) : (
-              <ol className="panel-list">
-                {peakDays.map((day, index) => (
-                  <li key={day.date}>
-                    <span>
-                      <span className="rank">{index + 1}</span>
-                      {fullDay(day.date)} · {day.ticketCount} vé
-                    </span>
-                    <strong>{money(day.revenue)}</strong>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </StatPanel>
-
-          <StatPanel title={`Chi tiết theo ${effectiveUnit === "month" ? "tháng" : "ngày"}`}>
-            {detailRows.length === 0 ? (
-              <p className="muted">Chưa có giao dịch trong khoảng này.</p>
-            ) : (
-              <div className="panel-scroll">
-                <table className="mini-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{effectiveUnit === "month" ? "Tháng" : "Ngày"}</th>
-                      <th scope="col">Đơn</th>
-                      <th scope="col">Vé</th>
-                      <th scope="col">Doanh thu</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detailRows.map((row) => (
-                      <tr key={row.key}>
-                        <td>{row.fullLabel}</td>
-                        <td>{row.bookingCount}</td>
-                        <td>{row.ticketCount}</td>
-                        <td>{money(row.revenue)}</td>
-                      </tr>
+            <div className="panels">
+              <StatPanel title="Top phim">
+                {topMovies.length === 0 ? (
+                  <p className="muted">Chưa có giao dịch trong khoảng này.</p>
+                ) : (
+                  <ol className="panel-list">
+                    {topMovies.slice(0, 5).map((movie, index) => (
+                      <li key={movie.movieId}>
+                        <span>
+                          <span className="rank">{index + 1}</span>
+                          {movie.title}
+                        </span>
+                        <strong>{money(movie.revenue)}</strong>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </StatPanel>
-        </div>
-        </>
-      );
-    }}
-  </AsyncContent>
-);
+                  </ol>
+                )}
+              </StatPanel>
+
+              <StatPanel title="Ngày cao điểm">
+                {peakDays.length === 0 ? (
+                  <p className="muted">Chưa có giao dịch trong khoảng này.</p>
+                ) : (
+                  <ol className="panel-list">
+                    {peakDays.map((day, index) => (
+                      <li key={day.date}>
+                        <span>
+                          <span className="rank">{index + 1}</span>
+                          {fullDay(day.date)} · {day.ticketCount} vé
+                        </span>
+                        <strong>{money(day.revenue)}</strong>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </StatPanel>
+
+              <StatPanel title={`Chi tiết theo ${effectiveUnit === "month" ? "tháng" : "ngày"}`}>
+                {detailRows.length === 0 ? (
+                  <p className="muted">Chưa có giao dịch trong khoảng này.</p>
+                ) : (
+                  <div className="panel-scroll">
+                    <table className="mini-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">{effectiveUnit === "month" ? "Tháng" : "Ngày"}</th>
+                          <th scope="col">Đơn</th>
+                          <th scope="col">Vé</th>
+                          <th scope="col">Doanh thu</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detailRows.map((row) => (
+                          <tr key={row.key}>
+                            <td>{row.fullLabel}</td>
+                            <td>{row.bookingCount}</td>
+                            <td>{row.ticketCount}</td>
+                            <td>{money(row.revenue)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </StatPanel>
+            </div>
+          </>
+        );
+      }}
+    </AsyncContent>
+  );
 
   return (
     <section>
@@ -228,7 +231,16 @@ const AdminStatsPage = () => {
             </label>
             <input id="stats-to" type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} className="field" />
           </div>
-          {!customValid && <p className="muted" style={{ margin: 0 }}>Chọn đủ hai ngày (từ ≤ đến), trong lúc đó đang hiển thị 30 ngày gần nhất.</p>}
+          {tooLong && (
+            <p className="muted" style={{ margin: 0 }}>
+              Khoảng thời gian tối đa {MAX_DAYS} ngày, trong lúc đó đang hiển thị 30 ngày gần nhất.
+            </p>
+          )}
+          {!customValid && !tooLong && (
+            <p className="muted" style={{ margin: 0 }}>
+              Chọn đủ hai ngày (từ ≤ đến), trong lúc đó đang hiển thị 30 ngày gần nhất.
+            </p>
+          )}
         </div>
       )}
 

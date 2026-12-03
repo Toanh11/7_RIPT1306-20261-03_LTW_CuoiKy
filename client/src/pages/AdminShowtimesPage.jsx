@@ -13,7 +13,7 @@ const formatDateTime = (value) => new Date(value).toLocaleString("vi-VN", { time
 const money = (amount) => `${Number(amount).toLocaleString("vi-VN")}₫`;
 
 const AdminShowtimesPage = () => {
-  const showtimesQuery = useFetch((config) => showtimeService.getShowtimes({}, config), []);
+  const showtimesQuery = useFetch((config) => showtimeService.getShowtimes({ includePast: true }, config), []);
   const moviesQuery = useFetch((config) => movieService.getMovies({ limit: 100 }, config), []);
   const roomsQuery = useFetch((config) => roomService.getRooms({ limit: 100 }, config), []);
   const lookupError = moviesQuery.error || roomsQuery.error;
@@ -31,7 +31,9 @@ const AdminShowtimesPage = () => {
 
   const movies = (moviesQuery.data?.movies ?? []).filter((movie) => movie.isActive !== false);
   const rooms = (roomsQuery.data?.rooms ?? []).filter((room) => room.isActive !== false);
-  const showtimes = showtimesQuery.data?.showtimes ?? [];
+  const now = Date.now();
+  const showtimes = [...(showtimesQuery.data?.showtimes ?? [])].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
+  const isPast = (showtime) => new Date(showtime.startTime).getTime() < now;
 
   const openForm = (showtime = null) => {
     setForm({ showtime });
@@ -83,6 +85,7 @@ const AdminShowtimesPage = () => {
               <th scope="col">Bắt đầu</th>
               <th scope="col">Kết thúc</th>
               <th scope="col">Giá thường / VIP</th>
+              <th scope="col">Trạng thái</th>
               <th scope="col">Thao tác</th>
             </tr>
           </thead>
@@ -98,14 +101,15 @@ const AdminShowtimesPage = () => {
                 </td>
                 <td>
                   <div className="actions">
-                    <button type="button" onClick={() => openForm(showtime)} className="btn g sm">
+                    <button type="button" onClick={() => openForm(showtime)} className="btn g sm" disabled={isPast(showtime)}>
                       Sửa giá
                     </button>
-                    <button type="button" onClick={() => setToCancel(showtime)} className="btn danger sm">
+                    <button type="button" onClick={() => setToCancel(showtime)} className="btn danger sm" disabled={isPast(showtime)}>
                       Hủy suất
                     </button>
                   </div>
                 </td>
+                <td><span className={`st ${isPast(showtime) ? "x" : ""}`}>{isPast(showtime) ? "Đã chiếu" : "Sắp chiếu"}</span></td>
               </tr>
             ))}
           </tbody>

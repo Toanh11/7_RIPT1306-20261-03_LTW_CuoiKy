@@ -8,6 +8,7 @@ export const listShowtimesQuerySchema = Joi.object({
   date: Joi.string()
     .pattern(/^\d{4}-\d{2}-\d{2}$/)
     .label("Ngày lọc"),
+    includePast: Joi.boolean().label("includePast"), 
 });
 
 // POST /api/showtimes phía (admin)

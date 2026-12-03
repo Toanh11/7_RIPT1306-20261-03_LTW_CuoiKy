@@ -17,30 +17,21 @@ const assertValidId = (id) => {
     if (!mongoose.isObjectIdOrHexString(id)) throw new AppError("Suất chiếu không hợp lệ", 400);
 };
 
-const listShowtimes = async ({ movieId, roomId, date, includePast = false } = {}) => {
-    const now = new Date();
-    const filter = { status: "scheduled" };
-    if (movieId) filter.movieId = movieId;
-    if (roomId) filter.roomId = roomId;
+const listShowtimes = async (req, res, next) => {
+  try {
+    const query = req.validated?.query ?? req.query;
+    const { movieId, roomId, date } = query;
+    // Chỉ admin mới được xem suất đã qua
+    const includePast =
+      req.user?.role === "admin" &&
+      (query.includePast === true || query.includePast === "true");
 
-    if (date) {
-        const utcDate = new Date(`${date}T00:00:00.000Z`);
-        if (Number.isNaN(utcDate.getTime()) || utcDate.toISOString().slice(0, 10) !== date) {
-            throw new AppError("Ngày lọc không hợp lệ", 400);
-        }
-        const dayStart = new Date(`${date}T00:00:00.000+07:00`);
-        filter.startTime = {
-            // Trang khách không lấy các suất đã qua giờ, trang quản trị xem cả suất đã qua
-            $gte: includePast ? dayStart : new Date(Math.max(dayStart.getTime(), now.getTime())),
-            $lt: new Date(dayStart.getTime() + DAY_MS),
-        };
-    } else if (!includePast) {
-        filter.startTime = { $gte: now };
-    }
-
-    return ShowtimeRepository.findScheduled(filter);
+    const showtimes = await ShowtimeService.listShowtimes({ movieId, roomId, date, includePast });
+    return res.status(200).json({ showtimes });
+  } catch (error) {
+    next(error);
+  }
 };
-
 const getShowtime = async (showtimeId) => {
     assertValidId(showtimeId);
     const showtime = await ShowtimeRepository.findByIdWithDetails(showtimeId);

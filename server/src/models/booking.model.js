@@ -37,6 +37,7 @@ const bookingSchema = new mongoose.Schema(
             default: "PENDING",
         },
         cancelledAt: { type: Date, default: null },
+        confirmedAt: { type: Date, default: null },
     },
     { timestamps: true }
 );
@@ -48,5 +49,6 @@ bookingSchema.path("totalAmount").validate(function (value) {
 bookingSchema.index({ status: 1, createdAt: 1 });      // job dọn booking hết hạn
 bookingSchema.index({ showtimeId: 1, status: 1 });     // hủy suất chiếu
 bookingSchema.index({ userId: 1, createdAt: -1 });     // lịch sử đặt vé
+bookingSchema.index({ status: 1, confirmedAt: 1 });    // thống kê doanh thu
 
 export default mongoose.models.Booking || mongoose.model("Booking", bookingSchema);

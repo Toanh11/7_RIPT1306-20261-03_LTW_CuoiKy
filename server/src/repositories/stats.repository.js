@@ -6,10 +6,10 @@ import Ticket from "../models/ticket.model.js";
 const TZ = "Asia/Ho_Chi_Minh";
 const CONFIRMED = "CONFIRMED";
 
-// Gom doanh thu của các đơn CONFIRMED có createdAt trong [start, end)
+// Gom doanh thu của các đơn CONFIRMED có confirmedAt trong [start, end)
 export const revenueFacets = async (start, end) => {
   const [result] = await Booking.aggregate([
-    { $match: { status: CONFIRMED, createdAt: { $gte: start, $lt: end } } },
+    { $match: { status: CONFIRMED, confirmedAt: { $gte: start, $lt: end } } },
     // đơn -> suất chiếu -> phim
     { $lookup: { from: Showtime.collection.name, localField: "showtimeId", foreignField: "_id", as: "showtime" } },
     { $unwind: "$showtime" },
@@ -47,7 +47,7 @@ export const revenueFacets = async (start, end) => {
         byDate: [
           {
             $group: {
-              _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: TZ } },
+              _id: { $dateToString: { format: "%Y-%m-%d", date: "$confirmedAt", timezone: TZ } },
               revenue: { $sum: "$totalAmount" },
               ticketCount: { $sum: "$tickets" },
               bookingCount: { $sum: 1 },
