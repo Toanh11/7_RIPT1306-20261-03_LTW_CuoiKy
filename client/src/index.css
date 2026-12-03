@@ -865,21 +865,6 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
 .checkin-result[data-state="used"] .checkin-result__title { color: var(--wn); }
 .checkin-result:not([data-state="valid"]):not([data-state="used"]) .checkin-result__title { color: var(--danger); }
 .checkin-result__note { margin: -4px 0 12px; color: var(--text-muted); }
-<<<<<<< HEAD
-
-/* ===== Sửa trang Check-in: khoảng cách và viền focus ===== */
-/* Ô nhập đã có kiểu focus riêng (box-shadow), bỏ outline toàn cục để không bị viền đôi */
-.field:focus-visible { outline: none; }
-
-/* Khoảng cách giữa các phần trong form */
-.box .tabs { margin: 14px 0 18px; }
-.field + .alert { margin-top: 10px; }
-.field + .actions,
-.alert + .actions { margin-top: 14px; }
-
-/* Nút không bị khung focus của ô nhập đè lên */
-.box form .btn { position: relative; }
-=======
 .icon { display: inline-block; }
 
 :root {
@@ -1151,4 +1136,3 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
 .admin-content form .button,
 .admin-content form .btn { margin-top: 16px; }
 .admin-content form label { display: block; margin-bottom: 6px; }
->>>>>>> 9e036a26c6f7c11b8c5efd21fb7211ba2c5b2ffc
