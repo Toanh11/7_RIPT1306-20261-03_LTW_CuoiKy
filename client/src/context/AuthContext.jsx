@@ -20,6 +20,7 @@ export const AuthProvider = ({ children }) => {
 
   const clearSession = useCallback(() => {
     clearStoredSession();
+    disconnectSocket(); // tránh socket cũ còn sống với phiên đã đăng xuất
     setUser(null);
   }, []);
 

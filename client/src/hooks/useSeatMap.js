@@ -13,6 +13,7 @@ const applyUpdate = (seats, { seatIds, status }, owned) => {
     });
 };
 
+// onCancelled: gọi khi rạp hủy suất chiếu đang xem
 export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
     const [seats, setSeats] = useState([]);
     const [myHold, setMyHold] = useState(null); // { booking_id, hold_expires_at } | null
@@ -23,6 +24,7 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
     const pendingRef = useRef(null); // sự kiện socket đến lúc đang tải, phát lại sau khi tải xong
     const onCancelledRef = useRef(onCancelled);
     onCancelledRef.current = onCancelled;
+
     // Trả về { seats, myHold } khi thành công, null khi lỗi hoặc đã bị lần tải khác thay thế
     const reload = useCallback(async () => {
         const id = ++requestRef.current;
@@ -62,6 +64,10 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
             setSeats((prev) => applyUpdate(prev, evt, ownedRef?.current));
         };
 
+        const onShowtimeCancelled = (evt) => {
+            if (evt.showtimeId === room) onCancelledRef.current?.();
+        };
+
         setLoading(true);
         setSeats([]);
         setMyHold(null);
@@ -71,6 +77,7 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
         socket.on("connect", join);        // vào lại phòng sau khi nối lại
         socket.io.on("reconnect", reload); // bù lại event bị lỡ lúc mất kết nối
         socket.on("seats:updated", onUpdate);
+        socket.on("showtime:cancelled", onShowtimeCancelled);
 
         return () => {
             requestRef.current += 1; // hủy kết quả của lần tải đang bay
@@ -79,6 +86,7 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
             socket.off("connect", join);
             socket.io.off("reconnect", reload);
             socket.off("seats:updated", onUpdate);
+            socket.off("showtime:cancelled", onShowtimeCancelled);
         };
     }, [showtimeId, reload, ownedRef]);
 

@@ -20,7 +20,15 @@ const SeatSelectionPage = () => {
     const notify = useNotify();
 
     const ownedRef = useRef(new Set()); // id ghế mình đang chọn, cho useSeatMap phân biệt sự kiện của chính mình
-    const { seats, myHold, loading, error, reload } = useSeatMap(showtimeId, ownedRef);
+
+    // Rạp hủy suất chiếu khi đang xem: báo và đưa về trang chủ (ghế đã được server nhả)
+    const handleShowtimeCancelled = () => {
+        notify.error("Suất chiếu đã bị rạp hủy");
+        dispatch(clearSeats());
+        navigate("/", { replace: true });
+    };
+
+    const { seats, myHold, loading, error, reload } = useSeatMap(showtimeId, ownedRef, handleShowtimeCancelled);
 
     const selected = useSelector((s) => s.booking.selectedSeats);
     const selectedRef = useRef(selected);
