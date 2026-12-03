@@ -6,6 +6,7 @@ import { findActiveRefreshSession, findUserById } from "../repositories/auth.rep
 let io = null;
 const MAX_ROOMS_PER_SOCKET = 3;
 
+// Chỉ cho kết nối khi access token còn hạn và phiên đăng nhập chưa bị thu hồi
 const authenticateSocket = async (socket, next) => {
     try {
         const token = socket.handshake.auth?.token;
@@ -51,6 +52,9 @@ export const initSocket = (httpServer, allowedOrigins) => {
     });
     return io;
 };
+
+// Ngắt socket trước server.close(), nếu không kết nối websocket giữ server không đóng được
+export const closeSocket = () => io?.disconnectSockets(true);
 
 export const emitSeats = (showtimeId, seatIds, status) => {
     io?.to(`showtime:${showtimeId}`).emit("seats:updated", {
