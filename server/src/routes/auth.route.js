@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authLimiter} from "../middlewares/rateLimiter.js"
+import { loginLimiter, otpLimiter, refreshLimiter, registerLimiter } from "../middlewares/rateLimiter.js";
 import {
   forgotPassword,
   getMe,
@@ -16,15 +16,15 @@ import { verifyToken } from "../middlewares/auth.js";
 
 const router = Router();
 
-router.post("/register", authLimiter, register);
-router.post("/login", authLimiter, login);
-router.post("/verify-email", authLimiter, verifyEmail);
-router.post("/resend-otp", authLimiter, resendOtp);
-router.post("/refresh", authLimiter, refresh);
-router.post("/logout", authLimiter, verifyToken, logout);
-router.post("/forgot-password", authLimiter, forgotPassword);
-router.post("/verify-reset-otp", authLimiter, verifyResetOtp);
-router.post("/reset-password", authLimiter, resetPassword);
+router.post("/register", registerLimiter, register);
+router.post("/login", loginLimiter, login);
+router.post("/verify-email", otpLimiter, verifyEmail);
+router.post("/resend-otp", otpLimiter, resendOtp);
+router.post("/refresh", refreshLimiter, refresh);
+router.post("/logout", refreshLimiter, verifyToken, logout);
+router.post("/forgot-password", otpLimiter, forgotPassword);
+router.post("/verify-reset-otp", otpLimiter, verifyResetOtp);
+router.post("/reset-password", otpLimiter, resetPassword);
 router.get("/me", verifyToken, getMe);
 
 export default router;

@@ -355,17 +355,20 @@ const setCombos = async ({ bookingId, userId, items }) => {
             });
             voucherRemoved = removed;
 
-            if (booking.voucherId) {
-                try {
-                    const voucher = await VoucherRepository.findById(booking.voucherId, session);
-                    await VoucherService.assertUsable({ voucher, userId, subtotal, session });
-                    discountAmount = calculateDiscount(voucher, subtotal);
-                } catch (err) {
-                    if (!(err instanceof AppError)) throw err;
-                    voucherFields = { voucherId: null, voucherCode: null };
-                    voucherRemoved = true;
-                }
-            }
+            updated = await BookingRepository.updatePricing({
+                bookingId,
+                userId,
+                fields: {
+                    combos: lines,
+                    ...voucherFields,
+                    ...calculateTotals({
+                        ticketAmount: booking.ticketAmount,
+                        comboAmount,
+                        discountAmount,
+                    }),
+                },
+                session,
+            });
 
             updated = await BookingRepository.updatePricing({
                 bookingId,

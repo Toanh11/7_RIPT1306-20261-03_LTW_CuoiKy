@@ -303,7 +303,7 @@ const run = async () => {
     vouchers: db.collection("vouchers"),
     bookings: db.collection("bookings"),
     showtimes: db.collection("showtimes"),
-    showtimeSeats: db.collection("showtime_seats"),
+    showtimeSeats: db.collection("showtimeseats"),
     tickets: db.collection("tickets"),
   };
 

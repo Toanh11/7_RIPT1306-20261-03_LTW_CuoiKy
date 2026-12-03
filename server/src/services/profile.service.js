@@ -4,7 +4,7 @@ import {
   revokeRefreshTokens,
   saveUser,
 } from "../repositories/auth.repository.js";
-import { AuthServiceError, publicUser, requestBody } from "./auth.utils.js";
+import { AuthServiceError, publicUser, requestBody } from "../utils/auth.js";
 
 const phonePattern = /^(0|\+84)\d{9,10}$/;
 
@@ -15,12 +15,14 @@ const updateProfile = async (userId, body) => {
 
   if ("name" in input) {
     const name = typeof input.name === "string" ? input.name.trim() : "";
-    if (!name || name.length > 100) throw new AuthServiceError(400, "Tên phải từ 1 đến 100 ký tự");
+    if (!name || name.length > 100)
+      throw new AuthServiceError(400, "Tên phải từ 1 đến 100 ký tự");
     user.name = name;
   }
   if ("phone" in input) {
     const phone = typeof input.phone === "string" ? input.phone.trim() : "";
-    if (phone && !phonePattern.test(phone)) throw new AuthServiceError(400, "Số điện thoại không hợp lệ");
+    if (phone && !phonePattern.test(phone))
+      throw new AuthServiceError(400, "Số điện thoại không hợp lệ");
     user.phone = phone;
   }
 
@@ -34,7 +36,11 @@ const changePassword = async ({ userId, tokenId, body }) => {
   if (typeof currentPassword !== "string" || !currentPassword) {
     throw new AuthServiceError(400, "Vui lòng nhập mật khẩu hiện tại");
   }
-  if (typeof newPassword !== "string" || newPassword.length < 6 || newPassword.length > 128) {
+  if (
+    typeof newPassword !== "string" ||
+    newPassword.length < 6 ||
+    newPassword.length > 128
+  ) {
     throw new AuthServiceError(400, "Mật khẩu mới phải có từ 6 đến 128 ký tự");
   }
   if (newPassword === currentPassword) {
@@ -52,7 +58,11 @@ const changePassword = async ({ userId, tokenId, body }) => {
   await saveUser(user);
 
   // Đăng xuất các thiết bị khác, giữ phiên đang dùng
-  await revokeRefreshTokens({ userId: user._id, revokedAt: null, _id: { $ne: tokenId } });
+  await revokeRefreshTokens({
+    userId: user._id,
+    revokedAt: null,
+    _id: { $ne: tokenId },
+  });
 };
 
 export { updateProfile, changePassword };

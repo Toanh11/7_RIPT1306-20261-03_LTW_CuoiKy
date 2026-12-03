@@ -5,6 +5,8 @@ import BookingRepository from "../repositories/booking.repository.js";
 import ShowtimeRepository from "../repositories/showtime.repository.js";
 import ShowtimeSeatRepository from "../repositories/showtimeSeat.repository.js";
 import VoucherService from "./voucher.service.js";
+import VoucherRepository from "../repositories/voucher.repository.js";
+import { calculateDiscount, calculateTotals } from "../utils/pricing.js";
 import { emitSeatRefs } from "../config/socket.js";
 import { CANCEL_BEFORE_SHOWTIME_MS } from "../config/booking.js";
 
@@ -161,12 +163,14 @@ const cancelTicket = async ({ ticketId, userId }) => {
 
     const session = await mongoose.startSession();
     let bookingCancelled = false;
+    let voucherRemoved = false;
     let seatRef = null;
 
     try {
         await session.withTransaction(async () => {
             // withTransaction có thể chạy lại callback
             bookingCancelled = false;
+            voucherRemoved = false;
             seatRef = null;
 
             const ticket = await TicketRepository.findForCancel({ ticketId, userId, session });
@@ -186,6 +190,15 @@ const cancelTicket = async ({ ticketId, userId }) => {
                 );
             }
 
+            const booking = await BookingRepository.findBookingForUser({
+                bookingId: ticket.bookingId,
+                userId,
+                session,
+            });
+            if (!booking || booking.status !== "CONFIRMED") {
+                throw new AppError("Đơn đặt vé không còn hiệu lực", 409);
+            }
+
             // 1. Hủy vé (atomic, chỉ khi còn valid)
             const cancelled = await TicketRepository.cancelValidById(ticket._id, session);
             if (cancelled.modifiedCount !== 1) {
@@ -203,33 +216,72 @@ const cancelTicket = async ({ ticketId, userId }) => {
                 throw new AppError("Không thể trả ghế, vui lòng thử lại", 409);
             }
 
-            // 3. Hủy hết vé của booking thì hủy luôn booking và hoàn lượt voucher
+            // 3a. Hủy hết vé của booking thì hủy luôn booking và hoàn lượt voucher
             const remaining = await TicketRepository.countActiveByBooking(ticket.bookingId, session);
-            if (remaining > 0) return;
+            if (remaining === 0) {
+                const result = await BookingRepository.cancelConfirmedBooking({
+                    bookingId: ticket.bookingId,
+                    userId,
+                    session,
+                });
+                if (result.modifiedCount !== 1) {
+                    throw new AppError("Đơn đặt vé đã thay đổi, vui lòng thử lại", 409);
+                }
+                await VoucherService.refundUsages([ticket.bookingId], session);
+                bookingCancelled = true;
+                return;
+            }
 
-            const result = await BookingRepository.cancelConfirmedBooking({
-                bookingId: ticket.bookingId,
+            // 3b. Còn vé khác: tính lại tiền vé, mức giảm và tổng tiền của booking
+            // ticket.price là giá ghế gốc; max(0, ...) phòng dữ liệu cũ đã migrate lệch tiền
+            const ticketAmount = Math.max(0, booking.ticketAmount - ticket.price);
+            const subtotal = ticketAmount + booking.comboAmount;
+
+            let voucherFields = { voucherId: booking.voucherId, voucherCode: booking.voucherCode };
+            let discountAmount = 0;
+
+            if (booking.voucherId) {
+                const voucher = await VoucherRepository.findById(booking.voucherId, session);
+                // Voucher đã được dùng hợp lệ lúc xác nhận nên chỉ kiểm tra lại mức đơn tối thiểu
+                // (không kiểm tra hạn dùng/lượt dùng, vì lúc này chính đơn này đang giữ lượt đó)
+                if (voucher && subtotal >= voucher.minOrderAmount) {
+                    discountAmount = calculateDiscount(voucher, subtotal);
+                } else {
+                    voucherFields = { voucherId: null, voucherCode: null };
+                    voucherRemoved = true;
+                    await VoucherService.refundUsages([booking._id], session);
+                }
+            }
+
+            const totals = calculateTotals({
+                ticketAmount,
+                comboAmount: booking.comboAmount,
+                discountAmount,
+            });
+
+            const updated = await BookingRepository.updateConfirmedPricing({
+                bookingId: booking._id,
                 userId,
+                fields: { ticketAmount, ...voucherFields, ...totals },
                 session,
             });
-            bookingCancelled = result.modifiedCount === 1;
-            if (!bookingCancelled) return;
-
-            await VoucherService.refundUsages([ticket.bookingId], session);
+            if (updated.matchedCount !== 1) {
+                throw new AppError("Đơn đặt vé đã thay đổi, vui lòng thử lại", 409);
+            }
         });
 
         // Emit SAU khi transaction commit
         if (seatRef) emitSeatRefs([seatRef], "AVAILABLE");
 
-        return {
-            success: true,
-            message: bookingCancelled
-                ? "Đã hủy vé. Đơn đặt vé không còn vé nào nên đã được hủy"
-                : "Hủy vé thành công",
-            bookingCancelled,
-        };
-    } 
-    finally {
+        let message = "Hủy vé thành công";
+        if (bookingCancelled) {
+            message = "Đã hủy vé. Đơn đặt vé không còn vé nào nên đã được hủy";
+        } else if (voucherRemoved) {
+            message = "Hủy vé thành công. Đơn không còn đủ điều kiện dùng voucher nên voucher đã được gỡ và hoàn lượt sử dụng";
+        }
+
+        return { success: true, message, bookingCancelled, voucherRemoved };
+    } finally {
         await session.endSession();
     }
 };
