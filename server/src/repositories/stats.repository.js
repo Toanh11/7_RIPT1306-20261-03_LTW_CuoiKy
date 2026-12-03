@@ -1,28 +1,27 @@
 import Booking from "../models/booking.model.js";
 import Showtime from "../models/showtime.model.js";
 import Movie from "../models/movie.model.js";
-import ShowtimeSeat from "../models/showtimeSeat.model.js";
+import Ticket from "../models/ticket.model.js";
 
 const TZ = "Asia/Ho_Chi_Minh";
 const CONFIRMED = "CONFIRMED";
-const SEAT_BOOKED = "BOOKED"; // mỗi ghế BOOKED của một đơn = một vé
 
 // Gom doanh thu của các đơn CONFIRMED có createdAt trong [start, end)
 export const revenueFacets = async (start, end) => {
   const [result] = await Booking.aggregate([
     { $match: { status: CONFIRMED, createdAt: { $gte: start, $lt: end } } },
     // đơn -> suất chiếu -> phim
-    { $lookup: { from: Showtime.collection.name, localField: "showtime_id", foreignField: "_id", as: "showtime" } },
+    { $lookup: { from: Showtime.collection.name, localField: "showtimeId", foreignField: "_id", as: "showtime" } },
     { $unwind: "$showtime" },
     { $lookup: { from: Movie.collection.name, localField: "showtime.movieId", foreignField: "_id", as: "movie" } },
     { $unwind: "$movie" },
-    // đếm vé của đơn = số ghế BOOKED gắn với đơn
+    // đếm vé của đơn = số vé còn hiệu lực (valid hoặc used) trỏ về đơn, không tính vé đã hủy
     {
       $lookup: {
-        from: ShowtimeSeat.collection.name,
+        from: Ticket.collection.name,
         let: { bookingId: "$_id" },
         pipeline: [
-          { $match: { $expr: { $and: [{ $eq: ["$booking_id", "$$bookingId"] }, { $eq: ["$status", SEAT_BOOKED] }] } } },
+          { $match: { $expr: { $and: [{ $eq: ["$bookingId", "$$bookingId"] }, { $in: ["$status", ["valid", "used"]] }] } } },
           { $count: "n" },
         ],
         as: "seatCount",
@@ -37,7 +36,7 @@ export const revenueFacets = async (start, end) => {
             $group: {
               _id: "$movie._id",
               title: { $first: "$movie.title" },
-              revenue: { $sum: "$total_amount" },
+              revenue: { $sum: "$totalAmount" },
               ticketCount: { $sum: "$tickets" },
               bookingCount: { $sum: 1 },
             },
@@ -49,7 +48,7 @@ export const revenueFacets = async (start, end) => {
           {
             $group: {
               _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: TZ } },
-              revenue: { $sum: "$total_amount" },
+              revenue: { $sum: "$totalAmount" },
               ticketCount: { $sum: "$tickets" },
               bookingCount: { $sum: 1 },
             },
@@ -57,7 +56,7 @@ export const revenueFacets = async (start, end) => {
           { $sort: { _id: 1 } },
         ],
         // tổng
-        total: [{ $group: { _id: null, revenue: { $sum: "$total_amount" }, ticketCount: { $sum: "$tickets" }, bookingCount: { $sum: 1 } } }],
+        total: [{ $group: { _id: null, revenue: { $sum: "$totalAmount" }, ticketCount: { $sum: "$tickets" }, bookingCount: { $sum: 1 } } }],
       },
     },
   ]);

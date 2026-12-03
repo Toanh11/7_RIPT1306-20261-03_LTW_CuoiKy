@@ -15,7 +15,7 @@ export class ShowtimeEditError extends Error {
 
 // "Đã có vé" = còn đơn đang giữ chỗ (PENDING) hoặc đã xác nhận (CONFIRMED)
 const hasActiveBookings = (showtimeId) =>
-  Booking.exists({ showtime_id: showtimeId, status: { $in: ["PENDING", "CONFIRMED"] } });
+  Booking.exists({ showtimeId, status: { $in: ["PENDING", "CONFIRMED"] } });
 
 const conflictInfo = (c) => ({ id: c._id, movie: c.movieId?.title, startTime: c.startTime, endTime: c.endTime });
 
