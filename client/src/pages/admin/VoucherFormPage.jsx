@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import Button from "../../components/Button";
 import FormInput from "../../components/FormInput";
 import Spinner from "../../components/Spinner";
-import { useToast } from "../../components/Toast";
+import { useToast } from "../../hooks/useToast";
 import { voucherService } from "../../services/voucherService";
 import { ArrowLeft } from "lucide-react";
 

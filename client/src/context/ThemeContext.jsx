@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import ThemeContext from "./ThemeContext";
 
-const ThemeContext = createContext(null);
 const THEME_KEY = "redcine-theme";
 
 export const ThemeProvider = ({ children }) => {
@@ -22,10 +22,4 @@ export const ThemeProvider = ({ children }) => {
   const value = useMemo(() => ({ theme, toggleTheme }), [theme, toggleTheme]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-};
-
-export const useTheme = () => {
-  const context = useContext(ThemeContext);
-  if (!context) throw new Error("useTheme phải được dùng bên trong ThemeProvider");
-  return context;
 };

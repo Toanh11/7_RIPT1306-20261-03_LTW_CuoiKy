@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import SeatMap from "../components/SeatMap";
@@ -20,23 +20,31 @@ const SeatSelectionPage = () => {
     const notify = useNotify();
 
     const ownedRef = useRef(new Set()); // id ghế mình đang chọn, cho useSeatMap phân biệt sự kiện của chính mình
-    const { seats, myHold, loading, error, reload } = useSeatMap(showtimeId, ownedRef);
-
     const selected = useSelector((s) => s.booking.selectedSeats);
     const selectedRef = useRef(selected);
-    selectedRef.current = selected;
     const selectedIds = useMemo(() => new Set(selected.map((s) => s.seatId)), [selected]);
-    ownedRef.current = selectedIds;
     const total = useMemo(() => selected.reduce((sum, s) => sum + s.price, 0), [selected]);
 
     const [showtime, setShowtime] = useState(null);
-    const [hold, setHold] = useState(null); // { bookingId, expiresAt (ms) } | null
+    const [holdState, setHoldState] = useState(() => ({ showtimeId, hold: null }));
+    const hold = holdState.showtimeId === showtimeId ? holdState.hold : null;
+    const setHold = useCallback(
+        (nextHold) => setHoldState({ showtimeId, hold: nextHold }),
+        [showtimeId]
+    );
     const [syncing, setSyncing] = useState(false);
     const holdRef = useRef(null);
-    holdRef.current = hold;
     const syncingRef = useRef(false);
     const dirtyRef = useRef(false);
-    const restoredRef = useRef(false);
+
+    useLayoutEffect(() => {
+        selectedRef.current = selected;
+        ownedRef.current = selectedIds;
+    }, [selected, selectedIds]);
+
+    useLayoutEffect(() => {
+        holdRef.current = hold;
+    }, [hold]);
 
     // Lấy trạng thái từ server làm chuẩn: ghế của mình (is_mine) và hạn giữ
     const adopt = useCallback(
@@ -45,6 +53,7 @@ const SeatSelectionPage = () => {
                 .filter((s) => s.is_mine)
                 .map((s) => ({ seatId: String(s.seat_id), seatNumber: s.seat_number, price: s.price }));
             selectedRef.current = mineSeats;
+            ownedRef.current = new Set(mineSeats.map((s) => s.seatId));
             dispatch(setSelectedSeats(mineSeats));
             setHold(
                 mine
@@ -52,14 +61,22 @@ const SeatSelectionPage = () => {
                     : null
             );
         },
-        [dispatch]
+        [dispatch, setHold]
+    );
+
+    const onMapLoaded = useCallback(
+        ({ seats: loadedSeats, myHold: loadedHold }) => adopt(loadedSeats, loadedHold),
+        [adopt]
+    );
+    const { seats, loading, error, reload } = useSeatMap(
+        showtimeId,
+        ownedRef,
+        onMapLoaded
     );
 
     // Vào trang thì bắt đầu sạch; rời trang chỉ bỏ trạng thái hiển thị (ghế vẫn được giữ tới hết hạn)
     useEffect(() => {
-        restoredRef.current = false;
         dispatch(clearSeats());
-        setHold(null);
         let active = true;
         fetchShowtime(showtimeId).then((s) => active && setShowtime(s)).catch(() => {});
         return () => {
@@ -67,13 +84,6 @@ const SeatSelectionPage = () => {
             dispatch(clearSeats());
         };
     }, [showtimeId, dispatch]);
-
-    // Lần tải đầu: khôi phục ghế đang giữ và đồng hồ (quay lại từ bước combo, F5...)
-    useEffect(() => {
-        if (loading || restoredRef.current) return;
-        restoredRef.current = true;
-        adopt(seats, myHold);
-    }, [loading, seats, myHold, adopt]);
 
     // Gửi danh sách ghế đang chọn lên server. Bấm liên tiếp thì gộp: chỉ một request chạy tại một thời điểm
     const runSync = useCallback(async () => {
@@ -98,13 +108,12 @@ const SeatSelectionPage = () => {
             // Ví dụ 409: "Ghế A1 đã có người đặt". Thay đổi bị từ chối, lấy lại trạng thái chuẩn từ server
             notify.error(e.message);
             dirtyRef.current = false;
-            const data = await reload();
-            if (data) adopt(data.seats, data.myHold);
+            await reload();
         } finally {
             syncingRef.current = false;
             setSyncing(false);
         }
-    }, [showtimeId, notify, reload, adopt]);
+    }, [showtimeId, notify, reload, setHold]);
 
     const onToggle = useCallback(
         (seat) => {

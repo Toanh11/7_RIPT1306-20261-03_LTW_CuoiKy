@@ -4,7 +4,7 @@ import Button from "../components/Button";
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
 import Spinner from "../components/Spinner";
-import { useToast } from "../components/Toast";
+import { useToast } from "../hooks/useToast";
 import { ticketService } from "../services/ticketService";
 
 const formatDate = (value) => {
@@ -41,23 +41,62 @@ const MyTicketsPage = () => {
   const [error, setError] = useState("");
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelLoading, setCancelLoading] = useState(false);
+  const [now, setNow] = useState(null);
   const { showToast } = useToast();
 
-  const loadTickets = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setLoading(true);
-    setError("");
+  const requestTickets = useCallback(
+    () => ticketService.getMyTickets({ limit: 100 }),
+    [],
+  );
+
+  const fetchTickets = useCallback(async () => {
     try {
-      setResult(await ticketService.getMyTickets({ limit: 100 }));
+      setResult(await requestTickets());
+      setError("");
     } catch (requestError) {
       setError(requestError.message || "Không thể tải vé của bạn");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [requestTickets]);
 
   useEffect(() => {
-    loadTickets();
-  }, [loadTickets]);
+    let active = true;
+    requestTickets()
+      .then((tickets) => {
+        if (active) {
+          setResult(tickets);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || "Không thể tải vé của bạn");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [requestTickets]);
+
+  useEffect(() => {
+    const updateTime = () => setNow(Date.now());
+    const frame = window.requestAnimationFrame(updateTime);
+    const timer = window.setInterval(updateTime, 1000);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const loadTickets = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setError("");
+    }
+    await fetchTickets();
+  }, [fetchTickets]);
 
   const bookings = useMemo(() => {
     const groups = new Map();
@@ -88,7 +127,8 @@ const MyTicketsPage = () => {
   const canCancelTicket = (ticket, showtime) =>
     ticket.status === "valid"
     && Boolean(showtime.startTime)
-    && Date.now() < new Date(showtime.startTime).getTime()
+    && now !== null
+    && now < new Date(showtime.startTime).getTime()
       - cancellationCutoffHours * 60 * 60 * 1000;
 
   const requestCancel = (ticket, bookingCode) =>

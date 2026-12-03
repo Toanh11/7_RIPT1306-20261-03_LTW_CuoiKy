@@ -21,7 +21,7 @@ const buildDays = () => Array.from({ length: DAYS_AHEAD }, (_, i) => {
 const EMPTY = [];
 
 const SchedulePage = () => {
-  const days = useMemo(buildDays, []);
+  const days = useMemo(() => buildDays(), []);
   const [selected, setSelected] = useState(days[0].key);
 
   const { data, loading, error, refetch } = useFetch(

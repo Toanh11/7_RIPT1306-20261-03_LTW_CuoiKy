@@ -13,16 +13,20 @@ const applyUpdate = (seats, { seatIds, status }, owned) => {
     });
 };
 
-export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
-    const [seats, setSeats] = useState([]);
-    const [myHold, setMyHold] = useState(null); // { booking_id, hold_expires_at } | null
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+export default function useSeatMap(showtimeId, ownedRef, onLoaded) {
+    const [mapState, setMapState] = useState(() => ({
+        showtimeId,
+        seats: [],
+        myHold: null,
+        loading: true,
+        error: "",
+    }));
+    const currentMap = mapState.showtimeId === showtimeId
+        ? mapState
+        : { showtimeId, seats: [], myHold: null, loading: true, error: "" };
 
     const requestRef = useRef(0);    // chỉ lần tải mới nhất được ghi vào state
     const pendingRef = useRef(null); // sự kiện socket đến lúc đang tải, phát lại sau khi tải xong
-    const onCancelledRef = useRef(onCancelled);
-    onCancelledRef.current = onCancelled;
     // Trả về { seats, myHold } khi thành công, null khi lỗi hoặc đã bị lần tải khác thay thế
     const reload = useCallback(async () => {
         const id = ++requestRef.current;
@@ -35,21 +39,31 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
                 data.seats
             );
             const hold = data.my_hold ?? null;
-            setSeats(merged);
-            setMyHold(hold);
-            setError("");
+            setMapState({
+                showtimeId,
+                seats: merged,
+                myHold: hold,
+                loading: false,
+                error: "",
+            });
+            onLoaded?.({ seats: merged, myHold: hold });
             return { seats: merged, myHold: hold };
         } catch (e) {
             if (id !== requestRef.current) return null;
-            setError(e.message || "Không tải được sơ đồ ghế");
+            setMapState({
+                showtimeId,
+                seats: [],
+                myHold: null,
+                loading: false,
+                error: e.message || "Không tải được sơ đồ ghế",
+            });
             return null;
         } finally {
             if (id === requestRef.current) {
                 pendingRef.current = null;
-                setLoading(false);
             }
         }
-    }, [showtimeId, ownedRef]);
+    }, [showtimeId, ownedRef, onLoaded]);
 
     useEffect(() => {
         const socket = getSocket();
@@ -59,13 +73,17 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
         const onUpdate = (evt) => {
             if (evt.showtimeId !== room) return;
             pendingRef.current?.push(evt);
-            setSeats((prev) => applyUpdate(prev, evt, ownedRef?.current));
+            setMapState((previous) => {
+                const base = previous.showtimeId === showtimeId
+                    ? previous
+                    : { showtimeId, seats: [], myHold: null, loading: true, error: "" };
+                return {
+                    ...base,
+                    seats: applyUpdate(base.seats, evt, ownedRef?.current),
+                };
+            });
         };
 
-        setLoading(true);
-        setSeats([]);
-        setMyHold(null);
-        setError("");
         join();
         reload(); // tải sơ đồ sau khi đã vào phòng
         socket.on("connect", join);        // vào lại phòng sau khi nối lại
@@ -82,5 +100,11 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
         };
     }, [showtimeId, reload, ownedRef]);
 
-    return { seats, myHold, loading, error, reload };
+    return {
+        seats: currentMap.seats,
+        myHold: currentMap.myHold,
+        loading: currentMap.loading,
+        error: currentMap.error,
+        reload,
+    };
 }

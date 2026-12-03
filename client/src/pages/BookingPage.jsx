@@ -27,8 +27,6 @@ const BookingPage = () => {
     const { bookingId } = useParams();
     const navigate = useNavigate();
     const notify = useNotify();
-    const notifyRef = useRef(notify);
-    notifyRef.current = notify;
     const doneRef = useRef(false); // đã rời trang (xác nhận / hủy / hết giờ) thì bỏ qua đồng hồ
 
     const [loading, setLoading] = useState(true);
@@ -48,11 +46,11 @@ const BookingPage = () => {
         (path, { message, release = false } = {}) => {
             if (doneRef.current) return;
             doneRef.current = true;
-            if (message) notifyRef.current.error(message);
+            if (message) notify.error(message);
             if (release) cancelBooking(bookingId).catch(() => {});
             navigate(path, { replace: true });
         },
-        [bookingId, navigate]
+        [bookingId, navigate, notify]
     );
 
     // Tải đơn trước, rồi mới tải phần còn lại (đơn đã hủy thì /seats trả 404)

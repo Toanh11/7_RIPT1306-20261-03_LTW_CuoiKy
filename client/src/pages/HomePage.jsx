@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import HeroCarousel from "../components/HeroCarousel";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import { useFetch } from "../hooks/useFetch";
 import { movieService } from "../services";
 import MovieGrid from "../components/MovieGrid";

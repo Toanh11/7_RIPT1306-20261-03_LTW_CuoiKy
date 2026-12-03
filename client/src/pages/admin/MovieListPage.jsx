@@ -5,7 +5,7 @@ import ConfirmDialog from "../../components/ConfirmDialog";
 import EmptyState from "../../components/EmptyState";
 import FormInput from "../../components/FormInput";
 import Spinner from "../../components/Spinner";
-import { useToast } from "../../components/Toast";
+import { useToast } from "../../hooks/useToast";
 import { movieService } from "../../services/movieService";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -29,21 +29,37 @@ const MovieListPage = () => {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const loadMovies = useCallback(async () => {
-    setLoading(true);
+  const requestMovies = useCallback(
+    () => movieService.getMovies({ search: debouncedQuery, page, limit: 10 }),
+    [debouncedQuery, page],
+  );
+
+  const applyMovies = useCallback((result) => {
+    setMovies(result.movies || []);
+    setPages(result.totalPages || result.pagination?.pages || 1);
     setError("");
+  }, []);
+
+  const loadMovies = useCallback(async () => {
     try {
-      const result = await movieService.getMovies({ search: debouncedQuery, page, limit: 10 });
-      setMovies(result.movies || []);
-      setPages(result.totalPages || result.pagination?.pages || 1);
+      applyMovies(await requestMovies());
     } catch (requestError) {
       setError(requestError.message || "Không tải được danh sách phim");
     } finally {
       setLoading(false);
     }
-  }, [debouncedQuery, page]);
+  }, [applyMovies, requestMovies]);
 
-  useEffect(() => { loadMovies(); }, [loadMovies]);
+  useEffect(() => {
+    let active = true;
+    requestMovies()
+      .then((result) => { if (active) applyMovies(result); })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || "Không tải được danh sách phim");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [applyMovies, requestMovies]);
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -52,6 +68,7 @@ const MovieListPage = () => {
       const result = await movieService.deleteMovie(deleteTarget._id);
       showToast(result.message || "Đã ngừng hoạt động phim");
       setDeleteTarget(null);
+      setLoading(true);
       await loadMovies();
     } catch (requestError) {
       showToast(requestError.message || "Không thể xóa phim", "error");
@@ -67,8 +84,8 @@ const MovieListPage = () => {
         <Link className="button button--primary" to="/admin/movies/new">＋ Thêm phim</Link>
       </div>
       <div className="toolbar">
-        <FormInput id="movie-search" label="Tìm phim" placeholder="Nhập tên phim..." value={query} onChange={(event) => setQuery(event.target.value)} />
-        <Button variant="outline" onClick={loadMovies}>Làm mới</Button>
+        <FormInput id="movie-search" label="Tìm phim" placeholder="Nhập tên phim..." value={query} onChange={(event) => { setError(""); setLoading(true); setQuery(event.target.value); }} />
+        <Button variant="outline" onClick={() => { setError(""); setLoading(true); loadMovies(); }}>Làm mới</Button>
       </div>
       {loading && <Spinner label="Đang tải danh sách phim..." />}
       {error && <div className="inline-error" role="alert">{error}</div>}
@@ -96,9 +113,9 @@ const MovieListPage = () => {
             </table>
           </div>
           <div className="pagination">
-            <Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><ChevronLeft className="icon" size={16} /> Trước</Button>
+            <Button variant="outline" disabled={page <= 1} onClick={() => { setLoading(true); setPage((value) => value - 1); }}><ChevronLeft className="icon" size={16} /> Trước</Button>
             <span>Trang {page} / {pages}</span>
-            <Button variant="outline" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>Sau <ChevronRight className="icon" size={16} /></Button>
+            <Button variant="outline" disabled={page >= pages} onClick={() => { setLoading(true); setPage((value) => value + 1); }}>Sau <ChevronRight className="icon" size={16} /></Button>
           </div>
         </>
       )}

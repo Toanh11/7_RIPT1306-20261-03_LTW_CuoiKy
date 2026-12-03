@@ -1,12 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { authService } from "../services/authService";
 import {
   setUnauthorizedHandler,
   TOKEN_KEY,
 } from "../services/api";
-import { disconnectSocket } from "../services/socket";
+import AuthContext from "./AuthContext";
 
-const AuthContext = createContext(null);
 const LEGACY_REFRESH_TOKEN_KEY = "refreshToken";
 
 const clearStoredSession = () => {
@@ -31,7 +30,6 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     if (!localStorage.getItem(TOKEN_KEY)) {
-      setLoading(false);
       return;
     }
 
@@ -81,10 +79,4 @@ export const AuthProvider = ({ children }) => {
   }), [user, loading, login, logout, register, clearSession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth phải được dùng bên trong AuthProvider");
-  return context;
 };

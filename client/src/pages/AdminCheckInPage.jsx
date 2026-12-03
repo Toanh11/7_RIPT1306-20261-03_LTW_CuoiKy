@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import QrScanner from "../components/QrScanner";
 import { checkInService } from "../services/checkInService";
-import { useToast } from "../components/Toast";
+import { useToast } from "../hooks/useToast";
 
 const CODE_REGEX = /^[A-F0-9]{24}$/;
 const CODE_IN_TEXT = /(?<![A-F0-9])[A-F0-9]{24}(?![A-F0-9])/;
@@ -36,7 +36,10 @@ export default function AdminCheckInPage() {
   const [busy, setBusy] = useState(false);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const autoRef = useRef(false);
-  autoRef.current = autoConfirm;
+
+  useEffect(() => {
+    autoRef.current = autoConfirm;
+  }, [autoConfirm]);
 
   // Mỗi lúc chỉ chạy một thao tác (chống quét/bấm trùng)
   const run = useCallback(async (task) => {
