@@ -30,21 +30,33 @@ const SeatSelectionPage = () => {
 
     const { seats, myHold, loading, error, reload } = useSeatMap(showtimeId, ownedRef, handleShowtimeCancelled);
 
+    const [prevShowtimeId, setPrevShowtimeId] = useState(showtimeId);
     const selected = useSelector((s) => s.booking.selectedSeats);
     const selectedRef = useRef(selected);
-    selectedRef.current = selected;
     const selectedIds = useMemo(() => new Set(selected.map((s) => s.seatId)), [selected]);
-    ownedRef.current = selectedIds;
     const total = useMemo(() => selected.reduce((sum, s) => sum + s.price, 0), [selected]);
 
     const [showtime, setShowtime] = useState(null);
     const [hold, setHold] = useState(null); // { bookingId, expiresAt (ms) } | null
     const [syncing, setSyncing] = useState(false);
     const holdRef = useRef(null);
-    holdRef.current = hold;
     const syncingRef = useRef(false);
     const dirtyRef = useRef(false);
     const restoredRef = useRef(false);
+
+    // Reset state ngay khi đổi suất chiếu (tránh gọi setState trong useEffect)
+    if (showtimeId !== prevShowtimeId) {
+        setPrevShowtimeId(showtimeId);
+        setHold(null);
+        setShowtime(null);
+    }
+
+    // Đồng bộ các ref ngoài giai đoạn render
+    useEffect(() => {
+        selectedRef.current = selected;
+        ownedRef.current = selectedIds;
+        holdRef.current = hold;
+    }, [selected, selectedIds, hold]);
 
     // Lấy trạng thái từ server làm chuẩn: ghế của mình (is_mine) và hạn giữ
     const adopt = useCallback(
@@ -67,7 +79,6 @@ const SeatSelectionPage = () => {
     useEffect(() => {
         restoredRef.current = false;
         dispatch(clearSeats());
-        setHold(null);
         let active = true;
         fetchShowtime(showtimeId).then((s) => active && setShowtime(s)).catch(() => {});
         return () => {
