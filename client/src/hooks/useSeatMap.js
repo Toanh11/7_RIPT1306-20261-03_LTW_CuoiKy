@@ -15,6 +15,7 @@ const applyUpdate = (seats, { seatIds, status }, owned) => {
 
 // onCancelled: gọi khi rạp hủy suất chiếu đang xem
 export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
+    const [prevShowtimeId, setPrevShowtimeId] = useState(showtimeId);
     const [seats, setSeats] = useState([]);
     const [myHold, setMyHold] = useState(null); // { booking_id, hold_expires_at } | null
     const [loading, setLoading] = useState(true);
@@ -23,7 +24,22 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
     const requestRef = useRef(0);    // chỉ lần tải mới nhất được ghi vào state
     const pendingRef = useRef(null); // sự kiện socket đến lúc đang tải, phát lại sau khi tải xong
     const onCancelledRef = useRef(onCancelled);
-    onCancelledRef.current = onCancelled;
+    const latestOwnedRef = useRef(ownedRef);
+
+    // 1. Cập nhật các ref bên ngoài giai đoạn render
+    useEffect(() => {
+        onCancelledRef.current = onCancelled;
+        latestOwnedRef.current = ownedRef;
+    });
+
+    // 2. Reset state ngay khi showtimeId thay đổi thay vì gọi setState trong useEffect
+    if (showtimeId !== prevShowtimeId) {
+        setPrevShowtimeId(showtimeId);
+        setLoading(true);
+        setSeats([]);
+        setMyHold(null);
+        setError("");
+    }
 
     // Trả về { seats, myHold } khi thành công, null khi lỗi hoặc đã bị lần tải khác thay thế
     const reload = useCallback(async () => {
@@ -33,7 +49,7 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
             const data = await fetchSeatMap(showtimeId);
             if (id !== requestRef.current) return null;
             const merged = pendingRef.current.reduce(
-                (acc, evt) => applyUpdate(acc, evt, ownedRef?.current),
+                (acc, evt) => applyUpdate(acc, evt, latestOwnedRef.current?.current),
                 data.seats
             );
             const hold = data.my_hold ?? null;
@@ -51,7 +67,7 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
                 setLoading(false);
             }
         }
-    }, [showtimeId, ownedRef]);
+    }, [showtimeId]);
 
     useEffect(() => {
         const socket = getSocket();
@@ -61,17 +77,13 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
         const onUpdate = (evt) => {
             if (evt.showtimeId !== room) return;
             pendingRef.current?.push(evt);
-            setSeats((prev) => applyUpdate(prev, evt, ownedRef?.current));
+            setSeats((prev) => applyUpdate(prev, evt, latestOwnedRef.current?.current));
         };
 
         const onShowtimeCancelled = (evt) => {
             if (evt.showtimeId === room) onCancelledRef.current?.();
         };
 
-        setLoading(true);
-        setSeats([]);
-        setMyHold(null);
-        setError("");
         join();
         reload(); // tải sơ đồ sau khi đã vào phòng
         socket.on("connect", join);        // vào lại phòng sau khi nối lại
@@ -88,7 +100,7 @@ export default function useSeatMap(showtimeId, ownedRef, onCancelled) {
             socket.off("seats:updated", onUpdate);
             socket.off("showtime:cancelled", onShowtimeCancelled);
         };
-    }, [showtimeId, reload, ownedRef]);
+    }, [showtimeId, reload]);
 
     return { seats, myHold, loading, error, reload };
 }

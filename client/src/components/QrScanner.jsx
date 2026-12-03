@@ -29,9 +29,11 @@ const describeError = (err) => {
 // paused: vẫn bật camera nhưng bỏ qua kết quả quét (đang xử lý hoặc đang hiện kết quả)
 export default function QrScanner({ onScan, paused = false }) {
     const onScanRef = useRef(onScan);
-    onScanRef.current = onScan;
     const pausedRef = useRef(paused);
-    pausedRef.current = paused;
+    useEffect(() => {
+        onScanRef.current = onScan;
+        pausedRef.current = paused;
+    }, [onScan, paused]);
 
     const insecure = typeof window !== "undefined" && !window.isSecureContext;
     const [status, setStatus] = useState(insecure ? "error" : "starting"); // starting | ready | error
