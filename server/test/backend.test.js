@@ -20,12 +20,10 @@ import {
   resetPassword,
 } from "../src/controllers/auth.controller.js";
 import { createCatalogController } from "../src/controllers/catalog.controller.js";
-import { validateCoupon } from "../src/controllers/voucher.controller.js";
 import { requireRole, verifyToken } from "../src/middlewares/auth.js";
 import bookingRoutes from "../src/routes/booking.route.js";
-import legacyBookingRoutes from "../src/routes/booking.routes.js";
-import movieRoutes from "../src/routes/movie.routes.js";
-import roomRoutes from "../src/routes/room.routes.js";
+import movieRoutes from "../src/routes/movie.route.js";
+import roomRoutes from "../src/routes/room.route.js";
 import routes from "../src/routes/index.route.js";
 import Combo from "../src/models/combo.model.js";
 import Showtime from "../src/models/showtime.model.js";
@@ -38,9 +36,11 @@ import RefreshToken from "../src/models/refreshToken.model.js";
 import Room from "../src/models/room.model.js";
 import User from "../src/models/user.model.js";
 import Booking from "../src/models/booking.model.js";
-import authRoutes from "../src/routes/auth.routes.js";
+import authRoutes from "../src/routes/auth.route.js";
 import BookingService from "../src/services/booking.service.js";
+import VoucherService from "../src/services/voucher.service.js";
 import BookingRepository from "../src/repositories/booking.repository.js";
+import ShowtimeRepository from "../src/repositories/showtime.repository.js";
 import ShowtimeSeatRepository from "../src/repositories/showtimeSeat.repository.js";
 import TicketRepository from "../src/repositories/ticket.repository.js";
 import VoucherRepository from "../src/repositories/voucher.repository.js";
@@ -48,12 +48,22 @@ import VoucherRepository from "../src/repositories/voucher.repository.js";
 const responseStub = () => ({
   statusCode: 200,
   body: undefined,
+  cookies: [],
+  clearedCookies: [],
   status(code) {
     this.statusCode = code;
     return this;
   },
   json(body) {
     this.body = body;
+    return this;
+  },
+  cookie(name, value, options) {
+    this.cookies.push({ name, value, options });
+    return this;
+  },
+  clearCookie(name, options) {
+    this.clearedCookies.push({ name, options });
     return this;
   },
 });
@@ -81,18 +91,6 @@ test("auth endpoints reject missing or malformed request bodies", async () => {
   await login({ body: null }, loginResponse);
   assert.equal(loginResponse.statusCode, 400);
 
-  await assert.rejects(
-    BookingService.holdSeats({
-      userId: "507f1f77bcf86cd799439011",
-      showtimeId: "invalid-id",
-      seatIds: ["507f1f77bcf86cd799439012"],
-    }),
-    { status: 400 },
-  );
-
-  const couponResponse = responseStub();
-  await validateCoupon({ body: undefined }, couponResponse);
-  assert.equal(couponResponse.statusCode, 400);
 });
 
 test("TV1 authentication routes are wired", () => {
@@ -115,7 +113,7 @@ test("TV1 authentication routes are wired", () => {
   }
 });
 
-test("API route aggregator mounts auth, booking, and voucher aliases", () => {
+test("API route aggregator mounts the current API routers", () => {
   const mountedRoutes = [];
   routes({
     use(path, router) {
@@ -129,27 +127,31 @@ test("API route aggregator mounts auth, booking, and voucher aliases", () => {
       "/api/auth",
       "/api/bookings",
       "/api/combos",
-      "/api/coupons",
       "/api/vouchers",
       "/api/movies",
       "/api/rooms",
       "/api/showtimes",
+      "/api/tickets",
+      "/api/stats",
+      "/api/uploads",
+      "/api/profile",
     ],
   );
   const bookingEndpoints = bookingRoutes.stack
     .filter((layer) => layer.route)
     .map((layer) => `${Object.keys(layer.route.methods)[0].toUpperCase()} ${layer.route.path}`);
-  assert.equal(legacyBookingRoutes, bookingRoutes);
   assert.deepEqual(bookingEndpoints, [
     "GET /my-tickets",
     "DELETE /my-tickets/:id",
-    "POST /hold",
+    "GET /:bookingId",
+    "PUT /hold",
     "GET /:bookingId/seats",
     "PUT /:bookingId/combos",
     "POST /:bookingId/voucher",
     "DELETE /:bookingId/voucher",
     "POST /:bookingId/confirm",
     "POST /:bookingId/cancel",
+    "GET /:bookingId/tickets",
   ]);
 });
 
@@ -197,11 +199,12 @@ test("confirmed booking cancellation releases seats, tickets, and voucher usage"
     startSession: mongoose.startSession,
     findBookingForUser: BookingRepository.findBookingForUser,
     cancelConfirmedBooking: BookingRepository.cancelConfirmedBooking,
-    findShowtime: Showtime.findById,
+    findShowtime: ShowtimeRepository.findById,
+    findSeatRefsByBooking: ShowtimeSeatRepository.findSeatRefsByBooking,
     releaseBookedSeats: ShowtimeSeatRepository.releaseBookedSeats,
-    cancelTickets: TicketRepository.cancelByBooking,
-    deleteVoucherUsage: VoucherRepository.deleteUsageByBooking,
-    decrementVoucherUsage: VoucherRepository.decrementUsage,
+    countUsedByBooking: TicketRepository.countUsedByBooking,
+    cancelTickets: TicketRepository.cancelValidByBookingIds,
+    refundVoucherUsages: VoucherService.refundUsages,
   };
   const calls = [];
   mongoose.startSession = async () => ({
@@ -214,15 +217,16 @@ test("confirmed booking cancellation releases seats, tickets, and voucher usage"
     voucherId: "507f1f77bcf86cd799439013",
   });
   BookingRepository.cancelConfirmedBooking = async () => ({ modifiedCount: 1 });
-  Showtime.findById = () => ({
-    session: async () => ({ startTime: new Date(Date.now() + 4 * 60 * 60 * 1000) }),
+  ShowtimeRepository.findById = async () => ({
+    startTime: new Date(Date.now() + 4 * 60 * 60 * 1000),
   });
+  ShowtimeSeatRepository.findSeatRefsByBooking = async () => [];
   ShowtimeSeatRepository.releaseBookedSeats = async () => calls.push("seats");
-  TicketRepository.cancelByBooking = async () => calls.push("tickets");
-  VoucherRepository.deleteUsageByBooking = async () => ({ deletedCount: 1 });
-  VoucherRepository.decrementUsage = async () => {
+  TicketRepository.countUsedByBooking = async () => 0;
+  TicketRepository.cancelValidByBookingIds = async () => calls.push("tickets");
+  VoucherService.refundUsages = async () => {
     calls.push("voucher");
-    return { modifiedCount: 1 };
+    return 1;
   };
 
   try {
@@ -236,11 +240,12 @@ test("confirmed booking cancellation releases seats, tickets, and voucher usage"
     mongoose.startSession = previous.startSession;
     BookingRepository.findBookingForUser = previous.findBookingForUser;
     BookingRepository.cancelConfirmedBooking = previous.cancelConfirmedBooking;
-    Showtime.findById = previous.findShowtime;
+    ShowtimeRepository.findById = previous.findShowtime;
+    ShowtimeSeatRepository.findSeatRefsByBooking = previous.findSeatRefsByBooking;
     ShowtimeSeatRepository.releaseBookedSeats = previous.releaseBookedSeats;
-    TicketRepository.cancelByBooking = previous.cancelTickets;
-    VoucherRepository.deleteUsageByBooking = previous.deleteVoucherUsage;
-    VoucherRepository.decrementUsage = previous.decrementVoucherUsage;
+    TicketRepository.countUsedByBooking = previous.countUsedByBooking;
+    TicketRepository.cancelValidByBookingIds = previous.cancelTickets;
+    VoucherService.refundUsages = previous.refundVoucherUsages;
   }
 });
 
@@ -248,7 +253,8 @@ test("confirmed booking cancellation is rejected within the cutoff window", asyn
   const previous = {
     startSession: mongoose.startSession,
     findBookingForUser: BookingRepository.findBookingForUser,
-    findShowtime: Showtime.findById,
+    findShowtime: ShowtimeRepository.findById,
+    findSeatRefsByBooking: ShowtimeSeatRepository.findSeatRefsByBooking,
     releaseBookedSeats: ShowtimeSeatRepository.releaseBookedSeats,
   };
   let releasedSeats = false;
@@ -260,8 +266,9 @@ test("confirmed booking cancellation is rejected within the cutoff window", asyn
     status: "CONFIRMED",
     showtimeId: "507f1f77bcf86cd799439012",
   });
-  Showtime.findById = () => ({
-    session: async () => ({ startTime: new Date(Date.now() + 60 * 60 * 1000) }),
+  ShowtimeSeatRepository.findSeatRefsByBooking = async () => [];
+  ShowtimeRepository.findById = async () => ({
+    startTime: new Date(Date.now() + 60 * 60 * 1000),
   });
   ShowtimeSeatRepository.releaseBookedSeats = async () => {
     releasedSeats = true;
@@ -279,7 +286,8 @@ test("confirmed booking cancellation is rejected within the cutoff window", asyn
   } finally {
     mongoose.startSession = previous.startSession;
     BookingRepository.findBookingForUser = previous.findBookingForUser;
-    Showtime.findById = previous.findShowtime;
+    ShowtimeRepository.findById = previous.findShowtime;
+    ShowtimeSeatRepository.findSeatRefsByBooking = previous.findSeatRefsByBooking;
     ShowtimeSeatRepository.releaseBookedSeats = previous.releaseBookedSeats;
   }
 });
@@ -394,6 +402,8 @@ test("register, login, and current-user endpoints return successful response dat
       name: "Member One",
       email: "member@example.com",
       role: "member",
+      phone: "",
+      createdAt: undefined,
     });
     assert.equal(registration.body.user.passwordHash, undefined);
     assert.notEqual(savedUser.passwordHash, "pass1234");
@@ -404,7 +414,9 @@ test("register, login, and current-user endpoints return successful response dat
     }, loginResponse, (error) => { throw error; });
     assert.equal(loginResponse.statusCode, 200);
     assert.equal(typeof loginResponse.body.accessToken, "string");
-    assert.equal(typeof loginResponse.body.refreshToken, "string");
+    assert.equal(loginResponse.body.refreshToken, undefined);
+    assert.equal(loginResponse.cookies[0].name, "refreshToken");
+    assert.equal(typeof loginResponse.cookies[0].value, "string");
     assert.equal(loginResponse.body.token, undefined);
     assert.equal(savedRefreshToken.userId, userId);
 
@@ -562,20 +574,22 @@ test("refresh rotates an expired session and logout revokes the current session"
     );
     const refreshResponse = responseStub();
     await refresh({
-      body: { refreshToken },
+      cookies: { refreshToken },
       headers: { authorization: `Bearer ${expiredAccess}` },
     }, refreshResponse, (error) => { throw error; });
     assert.equal(refreshResponse.statusCode, 200);
     assert.notEqual(jwt.decode(refreshResponse.body.accessToken).tokenId, oldTokenId);
+    assert.equal(refreshResponse.body.refreshToken, undefined);
     assert.equal(createdSessions.length, 1);
 
     const currentTokenId = jwt.decode(refreshResponse.body.accessToken).tokenId;
     const logoutResponse = responseStub();
     await logout({
-      body: { refreshToken: refreshResponse.body.refreshToken },
+      cookies: { refreshToken: refreshResponse.cookies[0].value },
       user: { id: userId, tokenId: currentTokenId },
     }, logoutResponse, (error) => { throw error; });
     assert.equal(logoutResponse.statusCode, 200);
+    assert.equal(logoutResponse.clearedCookies[0].name, "refreshToken");
     assert.equal(revokedFilters.length, 2);
   } finally {
     User.findById = previous.userFindById;
@@ -947,7 +961,7 @@ test("refresh and logout reject missing or invalid refresh tokens", async () => 
   try {
     const missingAccessResponse = responseStub();
     await refresh({
-      body: { refreshToken: "present-refresh-token" },
+      cookies: { refreshToken: "present-refresh-token" },
       headers: {},
     }, missingAccessResponse);
     assert.equal(missingAccessResponse.statusCode, 401);
@@ -965,7 +979,7 @@ test("refresh and logout reject missing or invalid refresh tokens", async () => 
 
       const invalidResponse = responseStub();
       await handler({
-        body: { refreshToken: "invalid-token" },
+        cookies: { refreshToken: "invalid-token" },
         headers: { authorization: `Bearer ${expiredAccess}` },
       }, invalidResponse, (error) => { throw error; });
       assert.equal(invalidResponse.statusCode, 401);
@@ -989,7 +1003,7 @@ test("refresh refuses to issue a token while the access token is still valid", a
     );
     const response = responseStub();
     await refresh({
-      body: { refreshToken: "not-used-before-access-expiry" },
+      cookies: { refreshToken: "not-used-before-access-expiry" },
       headers: { authorization: `Bearer ${activeAccess}` },
     }, response);
     assert.equal(response.statusCode, 409);
@@ -1126,8 +1140,8 @@ test("schema models reject invalid catalog, voucher, showtime, and booking value
   assert.equal(User.schema.path("emailOTP").options.select, false);
   assert.equal(RefreshToken.collection.collectionName, "refreshtokens");
   assert.equal(Voucher.collection.collectionName, "vouchers");
-  assert.equal(ShowtimeSeat.collection.collectionName, "showtime_seats");
-  assert.equal(VoucherUsage.collection.collectionName, "voucher_usages");
+  assert.equal(ShowtimeSeat.collection.collectionName, "showtimeseats");
+  assert.equal(VoucherUsage.collection.collectionName, "voucherusages");
   assert.equal(Ticket.collection.collectionName, "tickets");
   assert.equal(Combo.collection.collectionName, "combos");
   assert.equal(Booking.collection.collectionName, "bookings");

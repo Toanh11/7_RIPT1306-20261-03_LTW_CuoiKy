@@ -6,7 +6,7 @@ import ComboForm from "../components/ComboForm";
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
 import Modal from "../components/Modal";
-import { useToast } from "../components/Toast";
+import { useToast } from "../hooks/useToast";
 
 const money = (amount) => `${Number(amount).toLocaleString("vi-VN")}₫`;
 

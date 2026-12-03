@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Button from "../components/Button";
 import FormInput from "../components/FormInput";
-import { useToast } from "../components/Toast";
+import { useToast } from "../hooks/useToast";
 import { authService } from "../services/authService";
 import { ArrowLeft } from "lucide-react";
 

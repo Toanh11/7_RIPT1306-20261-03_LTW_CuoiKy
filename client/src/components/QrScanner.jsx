@@ -30,10 +30,14 @@ const describeError = (err) => {
 export default function QrScanner({ onScan, paused = false }) {
     const onScanRef = useRef(onScan);
     const pausedRef = useRef(paused);
+
     useEffect(() => {
         onScanRef.current = onScan;
+    }, [onScan]);
+
+    useEffect(() => {
         pausedRef.current = paused;
-    }, [onScan, paused]);
+    }, [paused]);
 
     const insecure = typeof window !== "undefined" && !window.isSecureContext;
     const [status, setStatus] = useState(insecure ? "error" : "starting"); // starting | ready | error

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import SeatMap from "../components/SeatMap";
@@ -20,43 +20,32 @@ const SeatSelectionPage = () => {
     const notify = useNotify();
 
     const ownedRef = useRef(new Set()); // id ghế mình đang chọn, cho useSeatMap phân biệt sự kiện của chính mình
-
-    // Rạp hủy suất chiếu khi đang xem: báo và đưa về trang chủ (ghế đã được server nhả)
-    const handleShowtimeCancelled = () => {
-        notify.error("Suất chiếu đã bị rạp hủy");
-        dispatch(clearSeats());
-        navigate("/", { replace: true });
-    };
-
-    const { seats, myHold, loading, error, reload } = useSeatMap(showtimeId, ownedRef, handleShowtimeCancelled);
-
-    const [prevShowtimeId, setPrevShowtimeId] = useState(showtimeId);
     const selected = useSelector((s) => s.booking.selectedSeats);
     const selectedRef = useRef(selected);
     const selectedIds = useMemo(() => new Set(selected.map((s) => s.seatId)), [selected]);
     const total = useMemo(() => selected.reduce((sum, s) => sum + s.price, 0), [selected]);
 
-    const [showtime, setShowtime] = useState(null);
-    const [hold, setHold] = useState(null); // { bookingId, expiresAt (ms) } | null
+    const [showtimeState, setShowtimeState] = useState(() => ({ showtimeId, showtime: null }));
+    const showtime = showtimeState.showtimeId === showtimeId ? showtimeState.showtime : null;
+    const [holdState, setHoldState] = useState(() => ({ showtimeId, hold: null }));
+    const hold = holdState.showtimeId === showtimeId ? holdState.hold : null;
+    const setHold = useCallback(
+        (nextHold) => setHoldState({ showtimeId, hold: nextHold }),
+        [showtimeId]
+    );
     const [syncing, setSyncing] = useState(false);
     const holdRef = useRef(null);
     const syncingRef = useRef(false);
     const dirtyRef = useRef(false);
-    const restoredRef = useRef(false);
 
-    // Reset state ngay khi đổi suất chiếu (tránh gọi setState trong useEffect)
-    if (showtimeId !== prevShowtimeId) {
-        setPrevShowtimeId(showtimeId);
-        setHold(null);
-        setShowtime(null);
-    }
-
-    // Đồng bộ các ref ngoài giai đoạn render
-    useEffect(() => {
+    useLayoutEffect(() => {
         selectedRef.current = selected;
         ownedRef.current = selectedIds;
+    }, [selected, selectedIds]);
+
+    useLayoutEffect(() => {
         holdRef.current = hold;
-    }, [selected, selectedIds, hold]);
+    }, [hold]);
 
     // Lấy trạng thái từ server làm chuẩn: ghế của mình (is_mine) và hạn giữ
     const adopt = useCallback(
@@ -65,6 +54,8 @@ const SeatSelectionPage = () => {
                 .filter((s) => s.is_mine)
                 .map((s) => ({ seatId: String(s.seat_id), seatNumber: s.seat_number, price: s.price }));
             selectedRef.current = mineSeats;
+            const mineIds = new Set(mineSeats.map((s) => s.seatId));
+            ownedRef.current = mineIds;
             dispatch(setSelectedSeats(mineSeats));
             setHold(
                 mine
@@ -72,27 +63,42 @@ const SeatSelectionPage = () => {
                     : null
             );
         },
-        [dispatch]
+        [dispatch, setHold]
+    );
+
+    const handleShowtimeCancelled = useCallback(() => {
+        selectedRef.current = [];
+        ownedRef.current = new Set();
+        dispatch(clearSeats());
+        notify.error("Suất chiếu đã bị rạp hủy");
+        navigate("/", { replace: true });
+    }, [dispatch, navigate, notify]);
+
+    const onMapLoaded = useCallback(
+        ({ seats: loadedSeats, myHold: loadedHold }) => adopt(loadedSeats, loadedHold),
+        [adopt]
+    );
+    const { seats, loading, error, reload } = useSeatMap(
+        showtimeId,
+        ownedRef,
+        onMapLoaded,
+        handleShowtimeCancelled
     );
 
     // Vào trang thì bắt đầu sạch; rời trang chỉ bỏ trạng thái hiển thị (ghế vẫn được giữ tới hết hạn)
     useEffect(() => {
-        restoredRef.current = false;
         dispatch(clearSeats());
         let active = true;
-        fetchShowtime(showtimeId).then((s) => active && setShowtime(s)).catch(() => {});
+        fetchShowtime(showtimeId)
+            .then((showtimeData) => {
+                if (active) setShowtimeState({ showtimeId, showtime: showtimeData });
+            })
+            .catch(() => {});
         return () => {
             active = false;
             dispatch(clearSeats());
         };
     }, [showtimeId, dispatch]);
-
-    // Lần tải đầu: khôi phục ghế đang giữ và đồng hồ (quay lại từ bước combo, F5...)
-    useEffect(() => {
-        if (loading || restoredRef.current) return;
-        restoredRef.current = true;
-        adopt(seats, myHold);
-    }, [loading, seats, myHold, adopt]);
 
     // Gửi danh sách ghế đang chọn lên server. Bấm liên tiếp thì gộp: chỉ một request chạy tại một thời điểm
     const runSync = useCallback(async () => {
@@ -117,13 +123,12 @@ const SeatSelectionPage = () => {
             // Ví dụ 409: "Ghế A1 đã có người đặt". Thay đổi bị từ chối, lấy lại trạng thái chuẩn từ server
             notify.error(e.message);
             dirtyRef.current = false;
-            const data = await reload();
-            if (data) adopt(data.seats, data.myHold);
+            await reload();
         } finally {
             syncingRef.current = false;
             setSyncing(false);
         }
-    }, [showtimeId, notify, reload, adopt]);
+    }, [showtimeId, notify, reload, setHold]);
 
     const onToggle = useCallback(
         (seat) => {

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, ChartColumn, Film, KeyRound, LayoutDashboard, ScanLine, ShieldCheck, Ticket } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import { useToast } from "../components/Toast";
+import { useAuth } from "../hooks/useAuth";
+import { useToast } from "../hooks/useToast";
 import { profileService } from "../services/profileService";
 
 const PHONE_PATTERN = /^(0|\+84)\d{9,10}$/;
