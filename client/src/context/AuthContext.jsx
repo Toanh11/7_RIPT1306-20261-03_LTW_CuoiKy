@@ -5,6 +5,7 @@ import {
   setUnauthorizedHandler,
   TOKEN_KEY,
 } from "../services/api";
+import { disconnectSocket } from "../services/socket";
 
 const AuthContext = createContext(null);
 
