@@ -52,6 +52,12 @@ export const initSocket = (httpServer, allowedOrigins) => {
     return io;
 };
 
+export const closeSocket = () => {
+    if (!io) return;
+    io.engine.close();
+    io = null;
+};
+
 export const emitSeats = (showtimeId, seatIds, status) => {
     io?.to(`showtime:${showtimeId}`).emit("seats:updated", {
         showtimeId: String(showtimeId),

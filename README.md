@@ -68,16 +68,19 @@ and `combos` (`[{ "comboId": "...", "quantity": 1 }]`). Prices and discounts
 are calculated by the server, and seat reservation, ticket creation, and
 voucher usage run in a MongoDB transaction.
 
-Login returns an `accessToken` and a `refreshToken`; use the access token in
+Login returns an `accessToken`; the refresh token is stored in an HttpOnly
+cookie scoped to `/api/auth`. Use the access token in
 `Authorization: Bearer <accessToken>`. To refresh, send the expired access
-token in that same header and the current refresh token in the request body to
-`POST /api/auth/refresh` as JSON (`{"refreshToken":"..."}`). A still-valid
+token in that same header to `POST /api/auth/refresh`; the browser sends the
+refresh cookie automatically and receives its rotated replacement. A still-valid
 access token is rejected with HTTP 409. Each access token is bound to its
 refresh session; issuing a replacement or logging out invalidates the previous
 access token immediately. Hashed refresh tokens and their expiry/revocation
 state are stored in MongoDB. After deploying session-bound access tokens,
 sign in again to replace tokens issued by older versions. Protected endpoints
-require `Authorization: Bearer <token>`. Movie, room, and
+require `Authorization: Bearer <token>`. In production, set `CLIENT_ORIGIN` to
+the exact frontend origin; the refresh cookie uses `SameSite=None; Secure` to
+support a separately hosted frontend and API. Movie, room, and
 ticket lists return their collection (`movies`, `rooms`, or `tickets`) and
 pagination metadata. Catalog `DELETE` operations deactivate records instead
 of removing records referenced by existing tickets. A cancellation ID may be

@@ -1,7 +1,33 @@
+import jwt from "jsonwebtoken";
 import * as authService from "../services/auth.service.js";
 import * as otpService from "../services/otp.service.js";
 import * as tokenService from "../services/token.service.js";
 import { AuthServiceError } from "../utils/auth.js";
+
+const refreshCookieName = "refreshToken";
+const getRefreshCookieOptions = () => {
+  const isProduction = process.env.NODE_ENV === "production";
+  const sameSite = (process.env.REFRESH_COOKIE_SAME_SITE || (isProduction ? "none" : "lax"))
+    .toLowerCase();
+  return {
+    httpOnly: true,
+    secure: isProduction || sameSite === "none",
+    sameSite,
+    path: "/api/auth",
+  };
+};
+
+const setRefreshCookie = (res, token) => {
+  const { exp } = jwt.decode(token);
+  res.cookie(refreshCookieName, token, {
+    ...getRefreshCookieOptions(),
+    maxAge: Math.max(exp * 1000 - Date.now(), 0),
+  });
+};
+
+const clearRefreshCookie = (res) => {
+  res.clearCookie(refreshCookieName, getRefreshCookieOptions());
+};
 
 const handle = (action) => async (req, res, next) => {
   try {
@@ -27,10 +53,10 @@ const register = handle(async (req, res) => {
 
 const login = handle(async (req, res) => {
   const { accessToken, refreshToken, user } = await authService.login(req.body);
+  setRefreshCookie(res, refreshToken);
   return res.status(200).json({
     message: "Đăng nhập thành công",
     accessToken,
-    refreshToken,
     tokenType: "Bearer",
     user,
   });
@@ -38,14 +64,19 @@ const login = handle(async (req, res) => {
 
 const refresh = handle(async (req, res) => {
   const { accessToken, refreshToken, user } = await tokenService.refresh(
-    req.body,
+    { refreshToken: req.cookies?.[refreshCookieName] },
     req.headers?.authorization,
   );
-  return res.status(200).json({ accessToken, refreshToken, tokenType: "Bearer", user });
+  setRefreshCookie(res, refreshToken);
+  return res.status(200).json({ accessToken, tokenType: "Bearer", user });
 });
 
 const logout = handle(async (req, res) => {
-  await tokenService.logout(req.body, req.user);
+  await tokenService.logout(
+    { refreshToken: req.cookies?.[refreshCookieName] },
+    req.user,
+  );
+  clearRefreshCookie(res);
   return res.status(200).json({ message: "Đăng xuất thành công" });
 });
 

@@ -1,17 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { authService } from "../services/authService";
 import {
-  REFRESH_TOKEN_KEY,
   setUnauthorizedHandler,
   TOKEN_KEY,
 } from "../services/api";
 import { disconnectSocket } from "../services/socket";
 
 const AuthContext = createContext(null);
+const LEGACY_REFRESH_TOKEN_KEY = "refreshToken";
 
 const clearStoredSession = () => {
   localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
 };
 
 export const AuthProvider = ({ children }) => {
@@ -24,6 +24,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
     setUnauthorizedHandler(clearSession);
     return () => setUnauthorizedHandler(null);
   }, [clearSession]);
@@ -54,7 +55,6 @@ export const AuthProvider = ({ children }) => {
   const login = useCallback(async (credentials) => {
     const result = await authService.login(credentials);
     localStorage.setItem(TOKEN_KEY, result.accessToken);
-    localStorage.setItem(REFRESH_TOKEN_KEY, result.refreshToken);
     setUser(result.user);
     return result;
   }, []);
@@ -62,9 +62,8 @@ export const AuthProvider = ({ children }) => {
   const register = useCallback((payload) => authService.register(payload), []);
 
   const logout = useCallback(async () => {
-    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
     try {
-      if (refreshToken) await authService.logout(refreshToken);
+      await authService.logout();
     } finally {
       clearSession();
     }

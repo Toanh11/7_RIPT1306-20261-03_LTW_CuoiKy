@@ -1,7 +1,6 @@
 import axios from "axios";
 
 export const TOKEN_KEY = "token";
-export const REFRESH_TOKEN_KEY = "refreshToken";
 
 
 export class ApiError extends Error {
@@ -24,6 +23,7 @@ const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? "http://localhost:3000/api",
   headers: { "Content-Type": "application/json" },
   timeout: 15000,
+  withCredentials: true,
 });
 
 let unauthorizedHandler = null;
@@ -39,17 +39,16 @@ let refreshPromise = null;
 
 const refreshAccessToken = () => {
   if (!refreshPromise) {
-    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
-    if (!refreshToken) return Promise.reject(new Error("Không có refresh token"));
-
     // Dùng axios gốc (không qua interceptor) để không bị lặp vô hạn khi refresh cũng 401
     refreshPromise = axios
-      .post(`${api.defaults.baseURL}/auth/refresh`, { refreshToken }, { timeout: 15000 })
+      .post(`${api.defaults.baseURL}/auth/refresh`, {}, {
+        timeout: 15000,
+        withCredentials: true,
+      })
       .then(({ data }) => {
         const accessToken = data.accessToken ?? data.token;
         if (!accessToken) throw new Error("Phản hồi refresh không có access token");
         localStorage.setItem(TOKEN_KEY, accessToken);
-        if (data.refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);
         return accessToken;
       })
       .finally(() => {
