@@ -6,7 +6,6 @@ import ShowtimeForm from "../components/ShowtimeForm";
 import Modal from "../components/Modal";
 import EmptyState from "../components/EmptyState";
 import AsyncContent from "../components/AsyncContent";
-
 import { useToast } from "../hooks/useToast";
 
 const formatDateTime = (value) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
@@ -27,11 +26,11 @@ const AdminShowtimesPage = () => {
   const [formError, setFormError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [toCancel, setToCancel] = useState(null); // suất đang chờ xác nhận hủy
+  const [now] = useState(() => Date.now()); // thời điểm mở trang (tránh gọi Date.now() khi render)
   const { showToast, showError } = useToast();
 
   const movies = (moviesQuery.data?.movies ?? []).filter((movie) => movie.isActive !== false);
   const rooms = (roomsQuery.data?.rooms ?? []).filter((room) => room.isActive !== false);
-  const now = Date.now();
   const showtimes = [...(showtimesQuery.data?.showtimes ?? [])].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
   const isPast = (showtime) => new Date(showtime.startTime).getTime() < now;
 
@@ -66,17 +65,17 @@ const AdminShowtimesPage = () => {
     } catch (err) {
       showError(err);
     }
-};
+  };
 
   const tableContent = (
-  <AsyncContent
-    loading={showtimesQuery.loading}
-    error={showtimesQuery.error}
-    onRetry={showtimesQuery.refetch}
-    isEmpty={showtimes.length === 0}
-    empty={<EmptyState title="Chưa có suất chiếu nào" description="Bấm «Thêm suất chiếu» để tạo suất đầu tiên." />}
-  >
-    <div className="tw">
+    <AsyncContent
+      loading={showtimesQuery.loading}
+      error={showtimesQuery.error}
+      onRetry={showtimesQuery.refetch}
+      isEmpty={showtimes.length === 0}
+      empty={<EmptyState title="Chưa có suất chiếu nào" description="Bấm «Thêm suất chiếu» để tạo suất đầu tiên." />}
+    >
+      <div className="tw">
         <table>
           <thead>
             <tr>
@@ -100,6 +99,9 @@ const AdminShowtimesPage = () => {
                   {money(showtime.priceNormal)} / {money(showtime.priceVip)}
                 </td>
                 <td>
+                  <span className={`st ${isPast(showtime) ? "x" : ""}`}>{isPast(showtime) ? "Đã chiếu" : "Sắp chiếu"}</span>
+                </td>
+                <td>
                   <div className="actions">
                     <button type="button" onClick={() => openForm(showtime)} className="btn g sm" disabled={isPast(showtime)}>
                       Sửa giá
@@ -109,14 +111,13 @@ const AdminShowtimesPage = () => {
                     </button>
                   </div>
                 </td>
-                <td><span className={`st ${isPast(showtime) ? "x" : ""}`}>{isPast(showtime) ? "Đã chiếu" : "Sắp chiếu"}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-  </AsyncContent>
-);
+    </AsyncContent>
+  );
 
   return (
     <section>
