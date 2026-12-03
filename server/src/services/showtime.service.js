@@ -13,25 +13,41 @@ import { emitShowtimeCancelled } from "../config/socket.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const assertValidId = (id) => {
-    if (!mongoose.isObjectIdOrHexString(id)) throw new AppError("Suất chiếu không hợp lệ", 400);
+const assertValidId = (id, label = "Suất chiếu") => {
+    if (!mongoose.isObjectIdOrHexString(id)) throw new AppError(`${label} không hợp lệ`, 400);
 };
 
-const listShowtimes = async (req, res, next) => {
-  try {
-    const query = req.validated?.query ?? req.query;
-    const { movieId, roomId, date } = query;
-    // Chỉ admin mới được xem suất đã qua
-    const includePast =
-      req.user?.role === "admin" &&
-      (query.includePast === true || query.includePast === "true");
+const listShowtimes = async ({ movieId, roomId, date, includePast = false }) => {
+    if (movieId) assertValidId(movieId, "Phim");
+    if (roomId) assertValidId(roomId, "Phòng chiếu");
 
-    const showtimes = await ShowtimeService.listShowtimes({ movieId, roomId, date, includePast });
-    return res.status(200).json({ showtimes });
-  } catch (error) {
-    next(error);
-  }
+    const filter = { status: "scheduled" };
+    if (movieId) filter.movieId = movieId;
+    if (roomId) filter.roomId = roomId;
+
+    const timeRange = {};
+
+    if (date) {
+        // date dạng "YYYY-MM-DD", tính theo giờ Việt Nam (UTC+7)
+        const dayStart = new Date(`${date}T00:00:00+07:00`);
+        if (Number.isNaN(dayStart.getTime())) {
+            throw new AppError("Ngày không hợp lệ", 400);
+        }
+        timeRange.$gte = dayStart;
+        timeRange.$lt = new Date(dayStart.getTime() + DAY_MS);
+    }
+
+    if (!includePast) {
+        // khách/thành viên chỉ thấy suất chưa chiếu
+        const now = new Date();
+        if (!timeRange.$gte || timeRange.$gte < now) timeRange.$gte = now;
+    }
+
+    if (Object.keys(timeRange).length > 0) filter.startTime = timeRange;
+
+    return ShowtimeRepository.findScheduled(filter);
 };
+
 const getShowtime = async (showtimeId) => {
     assertValidId(showtimeId);
     const showtime = await ShowtimeRepository.findByIdWithDetails(showtimeId);

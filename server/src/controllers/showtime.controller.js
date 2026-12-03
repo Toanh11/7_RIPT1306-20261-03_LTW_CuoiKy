@@ -2,16 +2,21 @@ import ShowtimeService from "../services/showtime.service.js";
 import ShowtimeSeatService from "../services/showtimeSeat.service.js";
 import { updateShowtime as updateShowtimeService, ShowtimeEditError } from "../services/showtimeEdit.service.js";
 
-const listShowtimes = async (req, res) => {
-  const { movieId, roomId, date, includePast } = req.validated?.query ?? req.query;
-  const isAdmin = req.user?.role === "admin";
-  const showtimes = await showtimeService.listShowtimes({
-    movieId,
-    roomId,
-    date,
-    includePast: isAdmin && includePast === true,   // khách và thành viên có gửi ?includePast=true vẫn chỉ thấy suất sắp chiếu
-  });
-  return res.status(200).json({ showtimes });
+const listShowtimes = async (req, res, next) => {
+  try {
+    const { movieId, roomId, date, includePast } = req.validated?.query ?? req.query;
+    const isAdmin = req.user?.role === "admin";
+    const showtimes = await ShowtimeService.listShowtimes({
+      movieId,
+      roomId,
+      date,
+      // khách và thành viên có gửi ?includePast=true vẫn chỉ thấy suất sắp chiếu
+      includePast: isAdmin && (includePast === true || includePast === "true"),
+    });
+    return res.status(200).json({ showtimes });
+  } catch (error) {
+    next(error);
+  }
 };
 
 const getShowtime = async (req, res, next) => {
@@ -50,13 +55,15 @@ const createShowtime = async (req, res, next) => {
   }
 };
 
-const updateShowtime = async (req, res) => {
+const updateShowtime = async (req, res, next) => {
   try {
     const showtime = await updateShowtimeService(req.params.id, req.body);
     return res.status(200).json({ message: "Cập nhật suất chiếu thành công", showtime });
   } catch (err) {
-    if (err instanceof ShowtimeEditError) return res.status(err.status).json({ message: err.message, ...err.extra });
-    throw err;
+    if (err instanceof ShowtimeEditError) {
+      return res.status(err.status).json({ message: err.message, ...err.extra });
+    }
+    next(err);
   }
 };
 
