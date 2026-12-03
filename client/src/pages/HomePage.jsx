@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import HeroCarousel from "../components/HeroCarousel";
@@ -6,36 +6,62 @@ import { useAuth } from "../hooks/useAuth";
 import { useFetch } from "../hooks/useFetch";
 import { movieService } from "../services";
 import MovieGrid from "../components/MovieGrid";
+import Pagination from "../components/Pagination";
 import SearchBar from "../components/SearchBar";
 import FilterBar from "../components/FilterBar";
 import AsyncContent from "../components/AsyncContent";
 import EmptyState from "../components/EmptyState";
 
-// Hai mục xếp dọc trên cùng một trang: đang chiếu ở trên, sắp chiếu ở dưới
 const SECTIONS = [
   { status: "nowShowing", title: "Phim đang chiếu", emptyTitle: "Chưa có phim đang chiếu" },
   { status: "comingSoon", title: "Phim sắp chiếu", emptyTitle: "Chưa có phim sắp chiếu" },
 ];
-const PREVIEW_COUNT = 8; // 4 cột x 2 hàng, bấm "Xem tất cả" để mở hết
-const FETCH_LIMIT = 50;
+const PREVIEW_COUNT = 8; // 4 cột x 2 hàng khi thu gọn
+const PAGE_SIZE = 12; // số phim mỗi trang khi bấm "Xem tất cả"
+const FETCH_LIMIT = 100;
 
 const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilter, onClear }) => {
   const [showAll, setShowAll] = useState(false);
+  const [page, setPage] = useState(1);
 
   const { data, loading, error, refetch } = useFetch(
     (config) => movieService.getMovies({ status, search, genre, date, page: 1, limit: FETCH_LIMIT }, config),
     [status, search, genre, date]
   );
 
+  useEffect(() => {
+    setPage(1);
+  }, [status, search, genre, date, showAll]);
+
   const movies = data?.movies ?? [];
-  const visible = showAll ? movies : movies.slice(0, PREVIEW_COUNT);
+  const totalPages = Math.max(1, Math.ceil(movies.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+
+  const visible = showAll
+    ? movies.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+    : movies.slice(0, PREVIEW_COUNT);
+
+  const handleToggleAll = () => {
+    setShowAll((open) => !open);
+    setPage(1);
+  };
+
+  const handlePageChange = (nextPage) => {
+    setPage(nextPage);
+    document.getElementById("movie-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="movie-section">
       <div className="section-head">
         <div className="section-title"><h2>{title}</h2></div>
         {movies.length > PREVIEW_COUNT && (
-          <button type="button" className="link-button section-head__more" aria-expanded={showAll} onClick={() => setShowAll((open) => !open)}>
+          <button
+            type="button"
+            className="link-button section-head__more"
+            aria-expanded={showAll}
+            onClick={handleToggleAll}
+          >
             {showAll ? "Thu gọn" : "Xem tất cả"} <ArrowRight className="icon" size={16} />
           </button>
         )}
@@ -57,6 +83,13 @@ const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilte
         }
       >
         <MovieGrid movies={visible} />
+        {showAll && (
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
+        )}
       </AsyncContent>
     </div>
   );
