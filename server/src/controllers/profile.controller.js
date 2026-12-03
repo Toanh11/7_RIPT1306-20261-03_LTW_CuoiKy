@@ -1,6 +1,6 @@
 import * as authService from "../services/auth.service.js";
 import * as profileService from "../services/profile.service.js";
-import { AuthServiceError } from "../services/auth.utils.js";
+import { AuthServiceError } from "../utils/auth.js";
 
 const handle = (action) => async (req, res, next) => {
   try {
@@ -29,7 +29,9 @@ const changePassword = handle(async (req, res) => {
     tokenId: req.user.tokenId,
     body: req.body,
   });
-  return res.status(200).json({ message: "Đổi mật khẩu thành công, các thiết bị khác đã bị đăng xuất" });
+  return res.status(200).json({
+    message: "Đổi mật khẩu thành công, các thiết bị khác đã bị đăng xuất",
+  });
 });
 
 export { getProfile, updateProfile, changePassword };

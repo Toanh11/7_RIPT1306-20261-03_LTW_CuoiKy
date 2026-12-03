@@ -13,19 +13,29 @@ import {
   normalizeEmail,
   publicUser,
   requestBody,
-} from "./auth.utils.js";
+} from "../utils/auth.js";
 
-const emailVerificationEnabled = () => process.env.EMAIL_VERIFICATION_ENABLED === "true";
+const emailVerificationEnabled = () =>
+  process.env.EMAIL_VERIFICATION_ENABLED === "true";
 
 const register = async (body) => {
   const input = requestBody(body);
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const email = normalizeEmail(input.email);
   const { password } = input;
-  if (!name || name.length > 100 || !emailPattern.test(email) || email.length > 254) {
+  if (
+    !name ||
+    name.length > 100 ||
+    !emailPattern.test(email) ||
+    email.length > 254
+  ) {
     throw new AuthServiceError(400, "Tên hoặc email không hợp lệ");
   }
-  if (typeof password !== "string" || password.length < 6 || password.length > 128) {
+  if (
+    typeof password !== "string" ||
+    password.length < 6 ||
+    password.length > 128
+  ) {
     throw new AuthServiceError(400, "Mật khẩu phải có từ 6 đến 128 ký tự");
   }
   if (await userExistsByEmail(email)) {
@@ -62,11 +72,18 @@ const login = async (body) => {
   }
 
   const user = await findUserByEmail(email, { select: "+passwordHash" });
-  if (!user || !user.isActive || !(await bcrypt.compare(password, user.passwordHash))) {
+  if (
+    !user ||
+    !user.isActive ||
+    !(await bcrypt.compare(password, user.passwordHash))
+  ) {
     throw new AuthServiceError(401, "Email hoặc mật khẩu không đúng");
   }
   if (emailVerificationEnabled() && !user.emailVerified) {
-    throw new AuthServiceError(403, "Vui lòng xác thực email trước khi đăng nhập");
+    throw new AuthServiceError(
+      403,
+      "Vui lòng xác thực email trước khi đăng nhập",
+    );
   }
 
   const tokens = await issueLoginTokens(user);

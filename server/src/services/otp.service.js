@@ -7,32 +7,49 @@ import {
   withTransaction,
 } from "../repositories/auth.repository.js";
 import { EmailDeliveryError, sendOtpEmail } from "./email.service.js";
-import { AuthServiceError, otpPattern, requireEmail, requestBody } from "./auth.utils.js";
+import {
+  AuthServiceError,
+  otpPattern,
+  requireEmail,
+  requestBody,
+} from "../utils/auth.js";
 
 const otpLifetimeMs = 6 * 60 * 1000;
 const otpResendDelayMs = 60 * 1000;
 const otpLockMs = 15 * 60 * 1000;
-const emailVerificationEnabled = () => process.env.EMAIL_VERIFICATION_ENABLED === "true";
+const emailVerificationEnabled = () =>
+  process.env.EMAIL_VERIFICATION_ENABLED === "true";
 const hashOtp = (otp) => createHash("sha256").update(otp).digest("hex");
 const makeOtp = () => String(randomInt(100000, 1000000));
 
 const validOtp = (otp, storedHash) => {
-  if (typeof otp !== "string" || !otpPattern.test(otp) || typeof storedHash !== "string") {
+  if (
+    typeof otp !== "string" ||
+    !otpPattern.test(otp) ||
+    typeof storedHash !== "string"
+  ) {
     return false;
   }
   const inputHash = Buffer.from(hashOtp(otp), "hex");
   const expectedHash = Buffer.from(storedHash, "hex");
-  return inputHash.length === expectedHash.length && timingSafeEqual(inputHash, expectedHash);
+  return (
+    inputHash.length === expectedHash.length &&
+    timingSafeEqual(inputHash, expectedHash)
+  );
 };
 
 const recordInvalidOtp = async (user, prefix) => {
   const attemptsField = `${prefix}OTPAttempts`;
   const lockedField = `${prefix}OTPLockedUntil`;
   user[attemptsField] = (user[attemptsField] || 0) + 1;
-  if (user[attemptsField] > 5) user[lockedField] = new Date(Date.now() + otpLockMs);
+  if (user[attemptsField] > 5)
+    user[lockedField] = new Date(Date.now() + otpLockMs);
   await saveUser(user);
   if (user[attemptsField] > 5) {
-    throw new AuthServiceError(429, "Bạn đã nhập sai OTP quá 5 lần, vui lòng thử lại sau");
+    throw new AuthServiceError(
+      429,
+      "Bạn đã nhập sai OTP quá 5 lần, vui lòng thử lại sau",
+    );
   }
   throw new AuthServiceError(400, "OTP không chính xác");
 };
@@ -40,7 +57,10 @@ const recordInvalidOtp = async (user, prefix) => {
 const assertOtpUnlocked = (user, prefix) => {
   const lockedUntil = user[`${prefix}OTPLockedUntil`];
   if (lockedUntil && lockedUntil > new Date()) {
-    throw new AuthServiceError(429, "OTP đã bị khóa tạm thời, vui lòng thử lại sau");
+    throw new AuthServiceError(
+      429,
+      "OTP đã bị khóa tạm thời, vui lòng thử lại sau",
+    );
   }
 };
 
@@ -73,7 +93,8 @@ const issueOtp = async (user, purpose) => {
   }
 };
 
-const issueEmailVerificationOtp = (user) => issueOtp(user, "email-verification");
+const issueEmailVerificationOtp = (user) =>
+  issueOtp(user, "email-verification");
 
 const verifyEmail = async (body) => {
   const input = requestBody(body);
@@ -115,7 +136,10 @@ const forgotPassword = async (body) => {
   const email = requireEmail(requestBody(body).email);
   const user = await findUserByEmail(email, { select: "+resetPasswordOTP" });
   if (!user || !user.isActive) return "not-found";
-  if (user.resetPasswordOTPResendAt && user.resetPasswordOTPResendAt > new Date()) {
+  if (
+    user.resetPasswordOTPResendAt &&
+    user.resetPasswordOTPResendAt > new Date()
+  ) {
     return "cooldown";
   }
   await issueOtp(user, "password-reset");
@@ -130,12 +154,17 @@ const verifyResetOtp = async (body) => {
     throw new AuthServiceError(400, "Email hoặc OTP không hợp lệ");
   }
   const user = await findUserByEmail(email, { select: "+resetPasswordOTP" });
-  if (!user || !user.isActive) throw new AuthServiceError(400, "Email hoặc OTP không hợp lệ");
+  if (!user || !user.isActive)
+    throw new AuthServiceError(400, "Email hoặc OTP không hợp lệ");
   assertOtpUnlocked(user, "resetPassword");
-  if (!user.resetPasswordOTPExpires || user.resetPasswordOTPExpires <= new Date()) {
+  if (
+    !user.resetPasswordOTPExpires ||
+    user.resetPasswordOTPExpires <= new Date()
+  ) {
     throw new AuthServiceError(400, "OTP đã hết hạn");
   }
-  if (!validOtp(otp, user.resetPasswordOTP)) await recordInvalidOtp(user, "resetPassword");
+  if (!validOtp(otp, user.resetPasswordOTP))
+    await recordInvalidOtp(user, "resetPassword");
 
   user.resetPasswordVerified = true;
   user.resetPasswordVerifiedAt = new Date();
@@ -149,7 +178,11 @@ const resetPassword = async (body) => {
   const input = requestBody(body);
   const email = requireEmail(input.email);
   const { newPassword } = input;
-  if (typeof newPassword !== "string" || newPassword.length < 6 || newPassword.length > 128) {
+  if (
+    typeof newPassword !== "string" ||
+    newPassword.length < 6 ||
+    newPassword.length > 128
+  ) {
     throw new AuthServiceError(400, "Email hoặc mật khẩu mới không hợp lệ");
   }
   const passwordHash = await bcrypt.hash(newPassword, 10);
@@ -160,13 +193,16 @@ const resetPassword = async (body) => {
       session,
     });
     if (
-      !user
-      || !user.isActive
-      || !user.resetPasswordVerified
-      || !user.resetPasswordOTPExpires
-      || user.resetPasswordOTPExpires <= new Date()
+      !user ||
+      !user.isActive ||
+      !user.resetPasswordVerified ||
+      !user.resetPasswordOTPExpires ||
+      user.resetPasswordOTPExpires <= new Date()
     ) {
-      throw new AuthServiceError(403, "Cần xác thực OTP hợp lệ trước khi đổi mật khẩu");
+      throw new AuthServiceError(
+        403,
+        "Cần xác thực OTP hợp lệ trước khi đổi mật khẩu",
+      );
     }
 
     user.passwordHash = passwordHash;

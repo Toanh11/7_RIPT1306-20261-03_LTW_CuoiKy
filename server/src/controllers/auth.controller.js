@@ -1,7 +1,7 @@
 import * as authService from "../services/auth.service.js";
 import * as otpService from "../services/otp.service.js";
 import * as tokenService from "../services/token.service.js";
-import { AuthServiceError } from "../services/auth.utils.js";
+import { AuthServiceError } from "../utils/auth.js";
 
 const handle = (action) => async (req, res, next) => {
   try {
@@ -20,6 +20,7 @@ const register = handle(async (req, res) => {
     message: verificationRequired
       ? "Đăng ký thành công, vui lòng kiểm tra email để xác thực tài khoản"
       : "Đăng ký thành công",
+    verificationRequired,
     user,
   });
 });

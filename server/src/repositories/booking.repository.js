@@ -90,6 +90,15 @@ const cancelManyByIds = async (bookingIds, session) => {
     );
 };
 
+// Cập nhật tiền của đơn đã xác nhận (khi hủy bớt vé lẻ)
+const updateConfirmedPricing = async ({ bookingId, userId, fields, session }) => {
+    return Booking.updateOne(
+        { _id: bookingId, userId, status: "CONFIRMED" },
+        { $set: fields },
+        { session }
+    );
+};
+
 const BookingRepository = {
     createBooking,
     findBookingForUser,
@@ -102,6 +111,7 @@ const BookingRepository = {
     cancelExpiredPendingBookings,
     findActiveByShowtime,
     cancelManyByIds,
+    updateConfirmedPricing,
 };
 
 export default BookingRepository;
