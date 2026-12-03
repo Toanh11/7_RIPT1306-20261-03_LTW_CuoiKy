@@ -2,38 +2,15 @@ import "dotenv/config";
 import mongoose from "mongoose";
 import Movie from "../models/movie.model.js";
 
-// query: tên tìm trên TMDB (tên gốc hoặc tên tiếng Việt), year: năm phát hành (tùy chọn, giúp tìm đúng phim)
-// status: nowShowing | comingSoon | ended (bỏ trống thì tự suy ra từ ngày khởi chiếu)
-const MOVIES = [
-  // Đang chiếu
-  { query: "Dune: Part Two", year: 2024, status: "nowShowing" },
-  { query: "Inside Out 2", year: 2024, status: "nowShowing" },
-  { query: "Kung Fu Panda 4", year: 2024, status: "nowShowing" },
-  { query: "Mai", year: 2024, status: "nowShowing" },
-  { query: "Deadpool & Wolverine", year: 2024, status: "nowShowing" },
-  { query: "Godzilla x Kong: The New Empire", year: 2024, status: "nowShowing" },
-  { query: "Despicable Me 4", year: 2024, status: "nowShowing" },
-  { query: "Moana 2", year: 2024, status: "nowShowing" },
-  { query: "Oppenheimer", year: 2023, status: "nowShowing" },
-  { query: "Barbie", year: 2023, status: "nowShowing" },
-  { query: "Spider-Man: Across the Spider-Verse", year: 2023, status: "nowShowing" },
-  { query: "Mission: Impossible - Dead Reckoning Part One", year: 2023, status: "nowShowing" },
-  // Sắp chiếu
-  { query: "Avatar: The Way of Water", year: 2022, status: "comingSoon" },
-  { query: "Top Gun: Maverick", year: 2022, status: "comingSoon" },
-  { query: "Interstellar", year: 2014, status: "comingSoon" },
-  { query: "Inception", year: 2010, status: "comingSoon" },
-  { query: "Avengers: Endgame", year: 2019, status: "comingSoon" },
-  { query: "Joker", year: 2019, status: "comingSoon" },
-  { query: "Parasite", year: 2019, status: "comingSoon" },
-  { query: "The Batman", year: 2022, status: "comingSoon" },
-];
-
 const IMAGE_BASE = "https://image.tmdb.org/t/p/w500";
 const API = "https://api.themoviedb.org/3";
 const args = new Set(process.argv.slice(2));
 const DRY = args.has("--dry");
 const UPDATE = args.has("--update");
+
+// SỐ TRANG MUỐN LẤY (1 trang = 20 phim. Ví dụ 5 trang = 100 phim)
+const TOTAL_PAGES = 5;
+const REQUEST_DELAY_MS = 80;
 
 const key = process.env.TMDB_API_KEY;
 if (!key) {
@@ -41,7 +18,8 @@ if (!key) {
   process.exit(1);
 }
 
-// Key v3 (32 ký tự) gửi qua query; token v4 (rất dài) gửi qua header Bearer
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const isBearer = key.length > 60;
 const tmdb = async (path, params = {}) => {
   const url = new URL(`${API}${path}`);
@@ -63,12 +41,8 @@ const inferStatus = (releaseDate) => {
   return new Date(releaseDate) > new Date() ? "comingSoon" : "nowShowing";
 };
 
-const fetchMovie = async ({ query, year, status }) => {
-  const search = await tmdb("/search/movie", { query, year, language: "vi-VN", include_adult: "false" });
-  const hit = search.results?.[0];
-  if (!hit) throw new Error("Không tìm thấy trên TMDB");
-
-  const detail = await tmdb(`/movie/${hit.id}`, {
+const fetchMovieById = async (tmdbId) => {
+  const detail = await tmdb(`/movie/${tmdbId}`, {
     language: "vi-VN",
     append_to_response: "videos",
     include_video_language: "vi,en,null",
@@ -76,7 +50,7 @@ const fetchMovie = async ({ query, year, status }) => {
 
   let description = detail.overview?.trim();
   if (!description) {
-    const en = await tmdb(`/movie/${hit.id}`, { language: "en-US" });
+    const en = await tmdb(`/movie/${tmdbId}`, { language: "en-US" });
     description = en.overview?.trim() ?? "";
   }
 
@@ -85,11 +59,11 @@ const fetchMovie = async ({ query, year, status }) => {
     title: detail.title || detail.original_title,
     genre: detail.genres?.length ? detail.genres.map((g) => g.name) : ["Khác"],
     description,
-    duration: detail.runtime > 0 ? detail.runtime : 100, // thiếu thời lượng thì tạm 100 phút, sửa lại trong trang admin
+    duration: detail.runtime > 0 ? detail.runtime : 100,
     releaseDate,
     posterUrl: detail.poster_path ? `${IMAGE_BASE}${detail.poster_path}` : "",
     youtubeId: pickTrailer(detail.videos?.results),
-    status: status ?? inferStatus(detail.release_date),
+    status: inferStatus(detail.release_date),
     isActive: true,
   };
 };
@@ -97,18 +71,33 @@ const fetchMovie = async ({ query, year, status }) => {
 const main = async () => {
   if (!DRY) {
     const uri = process.env.MONGO_URI || process.env.MONGODB_URI || process.env.DB_URI || process.env.DATABASE_URL;
-    if (!uri) throw new Error("Không thấy chuỗi kết nối MongoDB trong .env (MONGO_URI / MONGODB_URI / DB_URI)");
+    if (!uri) throw new Error("Không thấy chuỗi kết nối MongoDB trong .env");
     await mongoose.connect(uri);
   }
 
+  const movieIds = new Set();
+  for (let page = 1; page <= TOTAL_PAGES; page++) {
+    console.log(`Đang lấy danh sách trang ${page}/${TOTAL_PAGES}...`);
+    const data = await tmdb("/movie/popular", { language: "vi-VN", page });
+    for (const item of data.results || []) {
+      movieIds.add(item.id);
+    }
+    await sleep(REQUEST_DELAY_MS);
+  }
+
+  console.log(`Tìm thấy ${movieIds.size} phim. Bắt đầu tải chi tiết...`);
+
   const summary = [];
-  for (const item of MOVIES) {
+  for (const id of movieIds) {
     try {
-      const data = await fetchMovie(item);
+      const data = await fetchMovieById(id);
+
       if (DRY) {
-        summary.push({ phim: data.title, trangThai: data.status, poster: data.posterUrl ? "có" : "THIẾU", trailer: data.youtubeId ? "có" : "không", ketQua: "xem trước" });
+        summary.push({ phim: data.title, trangThai: data.status, ketQua: "xem trước" });
+        await sleep(REQUEST_DELAY_MS);
         continue;
       }
+
       const existing = await Movie.findOne({ title: data.title });
       let result;
       if (!existing) {
@@ -121,11 +110,13 @@ const main = async () => {
       } else {
         result = "bỏ qua (đã có)";
       }
-      summary.push({ phim: data.title, trangThai: data.status, poster: data.posterUrl ? "có" : "THIẾU", trailer: data.youtubeId ? "có" : "không", ketQua: result });
+      summary.push({ phim: data.title, trangThai: data.status, ketQua: result });
     } catch (error) {
-      summary.push({ phim: item.query, trangThai: "-", poster: "-", trailer: "-", ketQua: `LỖI: ${error.message}` });
+      summary.push({ phim: `ID: ${id}`, trangThai: "-", ketQua: `LỖI: ${error.message}` });
     }
+    await sleep(REQUEST_DELAY_MS);
   }
+
   console.table(summary);
 };
 
