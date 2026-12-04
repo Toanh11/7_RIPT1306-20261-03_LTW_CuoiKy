@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import HeroCarousel from "../components/HeroCarousel";
@@ -16,23 +16,21 @@ const SECTIONS = [
   { status: "nowShowing", title: "Phim đang chiếu", emptyTitle: "Chưa có phim đang chiếu" },
   { status: "comingSoon", title: "Phim sắp chiếu", emptyTitle: "Chưa có phim sắp chiếu" },
 ];
-const PREVIEW_COUNT = 8; // 4 cột x 2 hàng khi thu gọn
-const PAGE_SIZE = 12; // số phim mỗi trang khi bấm "Xem tất cả"
+const PREVIEW_COUNT = 8;
+const PAGE_SIZE = 12;
 const FETCH_LIMIT = 100;
 
 const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilter, onClear }) => {
   const [showAll, setShowAll] = useState(false);
-  const [page, setPage] = useState(1);
+  const filterKey = `${status}|${search}|${genre}|${date}|${showAll}`;
+  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
 
   const { data, loading, error, refetch } = useFetch(
     (config) => movieService.getMovies({ status, search, genre, date, page: 1, limit: FETCH_LIMIT }, config),
     [status, search, genre, date]
   );
 
-  useEffect(() => {
-    setPage(1);
-  }, [status, search, genre, date, showAll]);
-
+  const page = pageState.key === filterKey ? pageState.page : 1;
   const movies = data?.movies ?? [];
   const totalPages = Math.max(1, Math.ceil(movies.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -42,12 +40,14 @@ const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilte
     : movies.slice(0, PREVIEW_COUNT);
 
   const handleToggleAll = () => {
-    setShowAll((open) => !open);
-    setPage(1);
+    const nextOpen = !showAll;
+    const nextKey = `${status}|${search}|${genre}|${date}|${nextOpen}`;
+    setShowAll(nextOpen);
+    setPageState({ key: nextKey, page: 1 });
   };
 
   const handlePageChange = (nextPage) => {
-    setPage(nextPage);
+    setPageState({ key: filterKey, page: nextPage });
     document.getElementById("movie-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
