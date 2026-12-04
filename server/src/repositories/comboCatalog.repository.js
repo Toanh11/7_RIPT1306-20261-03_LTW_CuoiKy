@@ -16,4 +16,4 @@ export const create = (data) => Combo.create(data);
 
 export const remove = (combo) => combo.deleteOne();
 
-export const isUsedInBookings = (comboId) => Booking.exists({ "combos.combo_id": comboId });
+export const isUsedInBookings = (comboId) => Booking.exists({ "combos.comboId": comboId });

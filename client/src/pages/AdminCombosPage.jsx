@@ -46,7 +46,7 @@ const AdminCombosPage = () => {
   const confirmHide = async () => {
     setHiding(true);
     try {
-      await comboService.deleteCombo(toHide._id);   // thay cho comboService.hideCombo(...)
+      await comboService.updateCombo(toHide._id, { isActive: false });   // thay cho comboService.hideCombo(...)
       showToast("Đã ẩn combo");
       combosQuery.refetch();
     } catch (err) {

@@ -39,11 +39,11 @@ let refreshPromise = null;
 
 const refreshAccessToken = () => {
   if (!refreshPromise) {
-    // Dùng axios gốc (không qua interceptor) để không bị lặp vô hạn khi refresh cũng 401
     refreshPromise = axios
       .post(`${api.defaults.baseURL}/auth/refresh`, {}, {
         timeout: 15000,
         withCredentials: true,
+        headers: { Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}` },
       })
       .then(({ data }) => {
         const accessToken = data.accessToken ?? data.token;

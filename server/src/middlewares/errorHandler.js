@@ -24,6 +24,7 @@ const errorHandler = (err, req, res, next) => {
     const body = { success: false, message };
     // giữ danh sách ghế bị trùng để FE hiển thị rõ ghế nào
     if (status === 409 && Array.isArray(err.conflictSeats)) body.conflictSeats = err.conflictSeats;
+    if (status < 500 && Array.isArray(err.errors)) body.errors = err.errors;
     res.status(status).json(body);
 };
 

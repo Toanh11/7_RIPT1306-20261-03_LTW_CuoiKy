@@ -87,6 +87,9 @@ const cancelByShowtime = (showtimeId, session) =>
         { session }
     );
 
+// Xóa toàn bộ ghế của suất (dùng khi đổi phòng và chưa có đơn nào)
+const deleteByShowtime = (showtimeId, session) => showtimeSeat.deleteMany({ showtimeId }, { session });
+
 // Atomic Update: giữ nhiều ghế. lockedUntil = hạn của booking (không gia hạn khi thêm ghế)
 const lockSeats = ({ showtimeId, seatIds, userId, bookingId, lockedUntil, session }) => {
     const now = new Date();
@@ -188,6 +191,7 @@ export default {
     upsertManyForShowtime,
     updatePriceByType,
     cancelByShowtime,
+    deleteByShowtime,
     lockSeats,
     confirmSeats,
     releaseSeats,
