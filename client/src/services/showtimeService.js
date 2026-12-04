@@ -24,7 +24,7 @@ export const showtimeService = {
   },
 
   cancelShowtime: async (id) => {
-    const { data } = await api.patch(`/showtimes/${id}/cancel`);
+    const { data } = await api.delete(`/showtimes/${id}`);
     return data;
   },
 };
