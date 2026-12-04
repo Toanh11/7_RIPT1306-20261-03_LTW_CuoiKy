@@ -174,9 +174,9 @@ Trong `server/src/scripts/seed.js`, tài khoản **không gắn cứng trong mã
 
 | Vai trò (`role`) | Tên hiển thị | Email | Mật khẩu |
 | --- | --- | --- | --- |
-| Admin (`admin`) | Quản trị viên | `admin@antcinema.local` | `Admin@123456` |
-| Thành viên 1 (`member`) | Thành viên 1 | `member1@antcinema.local` | `Member@123456` |
-| Thành viên 2 (`member`) | Thành viên 2 | `member2@antcinema.local` | `Member@123456` |
+| Admin (`admin`) | Quản trị viên | `admin@example.com` | `password` |
+| Thành viên 1 (`member`) | Thành viên 1 | `member1@example.com` | `password` |
+| Thành viên 2 (`member`) | Thành viên 2 | `member2@example.com` | `password` |
 | Khách | _(không cần đăng nhập)_ | | |
 
 > Đây chỉ là mật khẩu demo. **Không dùng lại** cho môi trường thật, và nếu triển khai công khai thì đổi sang mật khẩu khác.
