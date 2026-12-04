@@ -10,7 +10,8 @@ let retriedAuth = false;
 export const getSocket = () => {
     if (!socket) {
         socket = io(SOCKET_URL, {
-            transports: ["websocket"],
+            transports: ["websocket", "polling"],
+            timeout: 60000,
             // Gọi lại mỗi lần (tái) kết nối nên luôn lấy token mới nhất
             auth: (cb) => cb({ token: localStorage.getItem(TOKEN_KEY) }),
         });
