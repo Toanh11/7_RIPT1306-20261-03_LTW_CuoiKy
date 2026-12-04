@@ -8,8 +8,21 @@ import EmptyState from "../components/EmptyState";
 import AsyncContent from "../components/AsyncContent";
 import { useToast } from "../hooks/useToast";
 
+const PAGE_SIZE = 10;
+
 const formatDateTime = (value) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
 const money = (amount) => `${Number(amount).toLocaleString("vi-VN")}₫`;
+
+const getPageNumbers = (current, total) => {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1].filter((p) => p >= 1 && p <= total));
+  const sorted = [...pages].sort((a, b) => a - b);
+  return sorted.reduce((acc, p, idx) => {
+    if (idx > 0 && p - sorted[idx - 1] > 1) acc.push("...");
+    acc.push(p);
+    return acc;
+  }, []);
+};
 
 const AdminShowtimesPage = () => {
   const showtimesQuery = useFetch((config) => showtimeService.getShowtimes({ includePast: true }, config), []);
@@ -22,6 +35,7 @@ const AdminShowtimesPage = () => {
     roomsQuery.refetch();
   };
 
+  const [page, setPage] = useState(1);
   const [form, setForm] = useState(null); // null | { showtime: null } (thêm) | { showtime } (sửa giá)
   const [formError, setFormError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -34,6 +48,10 @@ const AdminShowtimesPage = () => {
   const showtimes = [...(showtimesQuery.data?.showtimes ?? [])].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
   const isPast = (showtime) => new Date(showtime.startTime).getTime() < now;
 
+  const totalPages = Math.max(1, Math.ceil(showtimes.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedShowtimes = showtimes.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   const openForm = (showtime = null) => {
     setForm({ showtime });
     setFormError(null);
@@ -43,8 +61,12 @@ const AdminShowtimesPage = () => {
     setSubmitting(true);
     setFormError(null);
     try {
-      if (form.showtime) await showtimeService.updateShowtime(form.showtime._id, payload);
-      else await showtimeService.createShowtime(payload);
+      if (form.showtime) {
+        await showtimeService.updateShowtime(form.showtime._id, payload);
+      } else {
+        await showtimeService.createShowtime(payload);
+        setPage(1);
+      }
       showToast(form.showtime ? "Đã cập nhật giá suất chiếu" : "Đã tạo suất chiếu");
       setForm(null);
       showtimesQuery.refetch();
@@ -89,7 +111,7 @@ const AdminShowtimesPage = () => {
             </tr>
           </thead>
           <tbody>
-            {showtimes.map((showtime) => (
+            {paginatedShowtimes.map((showtime) => (
               <tr key={showtime._id}>
                 <td>{showtime.movieId?.title}</td>
                 <td>{showtime.roomId?.name}</td>
@@ -116,6 +138,49 @@ const AdminShowtimesPage = () => {
           </tbody>
         </table>
       </div>
+
+      {totalPages > 1 && (
+        <div className="ln" style={{ marginTop: 12 }}>
+          <span className="muted">
+            Trang {currentPage} / {totalPages} ({showtimes.length} suất chiếu)
+          </span>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn g sm"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+            >
+              Trước
+            </button>
+            {getPageNumbers(currentPage, totalPages).map((item, idx) =>
+              item === "..." ? (
+                <span key={`ellipsis-${idx}`} className="muted" style={{ padding: "0 4px" }}>
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={`btn sm ${item === currentPage ? "" : "g"}`}
+                  onClick={() => setPage(item)}
+                  aria-current={item === currentPage ? "page" : undefined}
+                >
+                  {item}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              className="btn g sm"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+            >
+              Sau
+            </button>
+          </div>
+        </div>
+      )}
     </AsyncContent>
   );
 
