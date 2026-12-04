@@ -280,11 +280,6 @@ const SeatSelectionPage = () => {
                     >
                         {syncing ? "Đang giữ ghế…" : <>Tiếp tục chọn Bắp &amp; Nước <ArrowRight className="icon" size={16} /></>}
                     </button>
-                    <p className="mt-2 text-center text-xs text-neutral-400">
-                        {hold
-                            ? "Ghế đang được giữ cho bạn, hết giờ ghế sẽ tự nhả"
-                            : `Ghế được giữ ${HOLD_MINUTES} phút ngay khi bạn chọn`}
-                    </p>
                 </aside>
             </div>
         </section>
