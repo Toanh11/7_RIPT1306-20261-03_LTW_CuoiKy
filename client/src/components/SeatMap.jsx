@@ -64,11 +64,11 @@ export default function SeatMap({ seats, selectedIds, onToggle }) {
     }, [seats]);
 
     return (
-        <div>
+        <div className="min-w-0">
             <div className="mx-auto mt-5 h-2 max-w-md rounded-t-[50%] bg-gradient-to-b from-red-400 to-red-600/10 shadow-[0_18px_40px_rgba(229,33,46,.45)]" />
             <p className="mb-4 text-center text-[11px] tracking-[.3em] text-neutral-400">MÀN HÌNH CHIẾU</p>
 
-            <div className="overflow-x-auto py-3">
+            <div className="overflow-x-auto px-1 py-3">
                 {rows.map((r) => (
                     <div key={r.row} className="mx-auto mb-2 flex w-max items-center gap-1.5">
                         <span className="w-5 text-xs text-neutral-400">{r.label}</span>

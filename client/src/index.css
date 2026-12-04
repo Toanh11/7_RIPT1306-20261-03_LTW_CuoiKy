@@ -1165,3 +1165,310 @@ textarea.form-field__control { min-height: 100px; resize: vertical; }
   background: rgba(255, 255, 255, .55);
   border-top-color: rgba(0, 0, 0, .06);
 }
+/* ===== Sửa responsive Hero Banner & Bộ lọc trên điện thoại ===== */
+@media (max-width: 760px) {
+  .hero-slider {
+    height: auto;
+    min-height: 430px;
+    margin: 18px auto 28px;
+  }
+
+  .hero-slide.is-active {
+    position: relative;
+  }
+
+  .hero-slide__body {
+    height: auto;
+    min-height: 430px;
+    padding: 32px 46px 56px;
+    align-items: center;
+  }
+
+  .hero-slide__text h2 {
+    font-size: clamp(1.35rem, 6vw, 1.75rem);
+    line-height: 1.2;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+  }
+
+  .hero-slide__meta {
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+
+  .hero-slide__desc {
+    font-size: 0.88rem;
+    line-height: 1.55;
+    margin-bottom: 18px;
+    -webkit-line-clamp: 3;
+  }
+
+  .hero-slide__actions .button,
+  .hero-slide__trailer {
+    min-height: 38px;
+    padding: 8px 14px;
+    font-size: 0.84rem;
+  }
+
+  .hero-slider__nav {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hero-slider__nav--prev {
+    left: 8px;
+  }
+
+  .hero-slider__nav--next {
+    right: 8px;
+  }
+
+  .hero-slider__dots {
+    bottom: 14px;
+  }
+
+  /* Thanh tìm kiếm & bộ lọc xếp dọc, rộng 100% */
+  .search-bar,
+  .search-bar input {
+    width: 100%;
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .filter-bar > * {
+    width: 100%;
+  }
+
+  .filter-bar .filter-control,
+  .filter-bar select,
+  .filter-bar input,
+  .filter-bar button {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .section-head {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+/* ===== Sửa lỗi box-sizing & chống tràn ngang toàn cục trên mobile ===== */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@media (max-width: 760px) {
+  .site-header__inner {
+    gap: 12px;
+  }
+
+  /* Sửa tràn ngang & chồng chữ ở trang Vé của tôi */
+  .booking-card {
+    padding: 14px;
+    overflow: hidden;
+  }
+
+  .ticket-card.ticket-row {
+    display: grid;
+    grid-template-columns: 44px auto minmax(0, 1fr) 68px;
+    grid-template-areas:
+      "seat info info qr"
+      "status status actions actions";
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    min-width: 0;
+  }
+
+  .ticket-row__info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ticket-row__info p,
+  .ticket-row__info strong,
+  .ticket-row__info code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ticket-row__status {
+    justify-self: start;
+  }
+
+  .ticket-row__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .ticket-row__qr {
+    width: 68px;
+    height: 68px;
+    display: grid;
+    place-items: center;
+  }
+
+  .ticket-row__qr img,
+  .ticket-row__qr svg,
+  .ticket-row__qr canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* Chống tràn card trang Lịch chiếu & Đặt vé */
+  .schedule-card__body,
+  .booking-card__details,
+  .section-block:has(> .grid.items-start) > .grid.items-start > * {
+    min-width: 0;
+  }
+
+  .section-block:has(> .grid.items-start) {
+    width: min(100% - 32px, 600px);
+  }
+}
+
+@media (max-width: 420px) {
+  .ticket-card.ticket-row {
+    grid-template-columns: 40px minmax(0, 1fr) 64px;
+    grid-template-areas:
+      "seat info qr"
+      "status status status"
+      "actions actions actions";
+  }
+
+  .ticket-row__actions {
+    justify-content: flex-start;
+  }
+
+  .schedule-card {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+}
+/* ===== Sửa tràn ngang trang Vé của tôi & chống tràn toàn trang trên mobile ===== */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@media (max-width: 760px) {
+  .site-header__inner {
+    gap: 12px;
+  }
+
+  .booking-list,
+  .booking-card,
+  .ticket-grid {
+    min-width: 0;
+  }
+
+  .booking-card {
+    padding: 14px;
+    overflow: hidden;
+  }
+
+  /* Ngăn email / tên phim dài trong thông tin đơn đẩy tràn cả thẻ vé */
+  .booking-card__details {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .booking-card__details h3,
+  .booking-card__details p {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* Bố cục lại thẻ vé từng ghế: cột trạng thái đủ rộng, không đè nút Lưu vé */
+  .ticket-card.ticket-row {
+    display: grid;
+    grid-template-columns: 44px auto minmax(0, 1fr) 68px;
+    grid-template-areas:
+      "seat info info qr"
+      "status status actions actions";
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    min-width: 0;
+  }
+
+  .ticket-row__info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ticket-row__info p,
+  .ticket-row__info strong {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .ticket-row__status {
+    justify-self: start;
+  }
+
+  .ticket-row__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .ticket-row__qr {
+    width: 68px;
+    height: 68px;
+    display: grid;
+    place-items: center;
+  }
+
+  .ticket-row__qr svg {
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* Trang đặt vé (chọn ghế / combo / xác nhận) */
+  .section-block:has(> .grid.items-start) {
+    width: min(100% - 32px, 600px);
+  }
+
+  .section-block:has(> .grid.items-start) > .grid.items-start > * {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 400px) {
+  .ticket-card.ticket-row {
+    grid-template-columns: 40px minmax(0, 1fr) 64px;
+    grid-template-areas:
+      "seat info qr"
+      "status status status"
+      "actions actions actions";
+  }
+
+  .ticket-row__actions {
+    justify-content: flex-start;
+  }
+}
