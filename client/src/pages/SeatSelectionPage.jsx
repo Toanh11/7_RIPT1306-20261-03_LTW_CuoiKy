@@ -9,7 +9,6 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { cancelBooking, fetchShowtime, syncSeats } from "../services/bookingService";
 import { clearSeats, MAX_SEATS, setSeats as setSelectedSeats } from "../store/bookingSlice";
 
-const HOLD_MINUTES = 5; // khớp SEAT_HOLD_DURATION_MS ở backend
 const fm = (n) => n.toLocaleString("vi-VN") + "₫";
 const timeFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
 
@@ -214,8 +213,8 @@ const SeatSelectionPage = () => {
             )}
 
             <div className="grid items-start gap-6 lg:grid-cols-[1fr_350px]">
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-                    <div className="flex items-center justify-between">
+                <div className="min-w-0 rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-5 backdrop-blur-xl">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 className="text-lg font-bold">Sơ đồ ghế ngồi</h2>
                             <p className="text-xs text-neutral-400">Chọn tối đa {MAX_SEATS} ghế trong một lần đặt</p>
@@ -227,8 +226,8 @@ const SeatSelectionPage = () => {
                     <SeatMap seats={seats} selectedIds={selectedIds} onToggle={onToggle} />
                 </div>
 
-                <aside className="sticky top-24 rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl">
-                    <div className="flex items-center justify-between">
+                <aside className="min-w-0 lg:sticky lg:top-24 rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-5 backdrop-blur-xl">
+                    <div className="flex items-center justify-between gap-2">
                         <b>Chi tiết đặt vé</b>
                         {showTimer && (
                             <span
@@ -242,7 +241,7 @@ const SeatSelectionPage = () => {
                     </div>
                     <hr className="my-3 border-white/10" />
 
-                    <div className="flex justify-between">
+                    <div className="flex justify-between gap-2">
                         <span className="text-neutral-400">Ghế đã chọn ({selected.length})</span>
                         <b>{fm(total)}</b>
                     </div>
@@ -268,7 +267,7 @@ const SeatSelectionPage = () => {
                     )}
                     <hr className="my-3 border-white/10" />
 
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                         <b>Tổng thanh toán</b>
                         <span className="text-2xl font-extrabold text-red-400">{fm(total)}</span>
                     </div>

@@ -127,7 +127,7 @@ const AdminCombosPage = () => {
 
   return (
     <section>
-      <div className="ln" style={{ marginBottom: 16 }}>
+      <div className="ln" style={{ marginBottom: 16, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>Quản lý combo</h2>
         <button type="button" onClick={() => openForm()} className="btn sm">
           + Thêm combo
