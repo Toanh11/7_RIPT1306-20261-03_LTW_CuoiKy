@@ -16,6 +16,7 @@ const syncSeats = async (req, res) => {
         message: result.message,
         data: result.booking, // null khi đã bỏ chọn hết
         hold_expires_at: result.hold_expires_at,
+        server_time: new Date(),
         seat_ids: result.seat_ids,
     });
 };
@@ -31,6 +32,7 @@ const getBooking = async (req, res) => {
         success: true,
         data: result.booking,
         hold_expires_at: result.hold_expires_at,
+        server_time: new Date(),
     });
 };
 

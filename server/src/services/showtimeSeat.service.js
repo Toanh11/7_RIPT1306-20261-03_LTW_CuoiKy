@@ -74,6 +74,7 @@ const getSeatMap = async ({ showtimeId, userId }) => {
             myHold = {
                 booking_id: hold._id,
                 hold_expires_at: new Date(hold.createdAt.getTime() + SEAT_HOLD_DURATION_MS),
+                server_time: new Date(),
             };
         }
     }

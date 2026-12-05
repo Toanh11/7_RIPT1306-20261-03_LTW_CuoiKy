@@ -33,5 +33,11 @@ export const fetchShowtime = (showtimeId) =>
 export const syncSeats = (showtimeId, seatIds) =>
   api.put("/bookings/hold", { showtimeId, seatIds }).then((r) => r.data);
 
+export const toDeadline = (holdExpiresAt, serverTime) => {
+  const expires = new Date(holdExpiresAt).getTime();
+  const now = serverTime ? new Date(serverTime).getTime() : Date.now();
+  return Date.now() + (expires - now);
+};
+
 export const cancelBooking = (bookingId) =>
   api.post(`/bookings/${bookingId}/cancel`).then((r) => r.data);
