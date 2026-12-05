@@ -323,13 +323,10 @@ Quyền được kiểm tra **ở server** bằng middleware `verifyToken`, `req
 ## 12. Triển khai
 
 1. Tạo database trên **MongoDB Atlas**, cấu hình Network Access cho phép server truy cập, lấy chuỗi kết nối `MONGODB_URI`.
-2. Triển khai `server/` lên **Render hoặc Railway**: lệnh chạy `npm run start:prod`. Đặt các biến `MONGODB_URI`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_ORIGIN` (đúng địa chỉ client), `NODE_ENV=production`, `REFRESH_COOKIE_SAME_SITE=none`.
-3. Triển khai `client/` lên **Vercel hoặc Netlify** (đã có `client/vercel.json` cấu hình rewrite cho SPA): đặt `VITE_API_URL` trỏ tới server (có hậu tố `/api`) và `VITE_SOCKET_URL` trỏ tới server.
+2. Triển khai `server/` lên **Render**: lệnh chạy `npm run start:prod`. Đặt các biến `MONGODB_URI`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_ORIGIN` (đúng địa chỉ client), `NODE_ENV=production`, `REFRESH_COOKIE_SAME_SITE=none`.
+3. Triển khai `client/` lên **Vercel**: đặt `VITE_API_URL` trỏ tới server (có hậu tố `/api`) và `VITE_SOCKET_URL` trỏ tới server.
 4. Chạy `npm run seed` và các script nạp phim (`importMovies.js`), suất chiếu (`seedShowtimes.js`) **một lần** trên database thật, với 6 biến `SEED_*` đặt tạm rồi gỡ sau khi seed xong.
 5. Lưu ý: ảnh tải lên được lưu trên đĩa cục bộ (`server/uploads/`), nhiều nền tảng cloud sẽ xoá đĩa mỗi lần triển khai lại. Nếu cần giữ ảnh lâu dài hãy chuyển sang dịch vụ lưu trữ ảnh đám mây.
-
-**Link triển khai:** _(điền sau khi triển khai)_
-**Video demo:** _(điền link)_
 
 ---
 
