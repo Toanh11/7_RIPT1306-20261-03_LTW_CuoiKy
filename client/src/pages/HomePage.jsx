@@ -123,9 +123,11 @@ const HomeContent = () => {
       <HeroCarousel />
 
       <section id="movie-list" className="page-container section-block">
-        <div className="mb-6 flex flex-wrap items-end gap-3">
-          <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
-          <div className="ml-auto">
+        <div className="mb-6 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
+          <div className="w-full md:w-auto md:flex-1 md:max-w-md">
+            <SearchBar key={resetKey} initialValue={search} onSearch={(term) => updateParams({ search: term })} />
+          </div>
+          <div className="w-full md:w-auto md:ml-auto">
             <FilterBar genre={genre} date={date} onChange={(changes) => updateParams(changes)} onClear={clearFilters} />
           </div>
         </div>
