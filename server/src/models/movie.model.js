@@ -18,10 +18,12 @@ const movieSchema = new mongoose.Schema({
     default: "comingSoon",
   },
   isActive: { type: Boolean, default: true },
+  tmdbId: { type: Number },
 }, { timestamps: true });
 
 movieSchema.index({ title: "text", description: "text" });
 movieSchema.index({ title: 1 });
 movieSchema.index({ status: 1 });
+movieSchema.index({ tmdbId: 1 }, { unique: true, sparse: true });
 
 export default mongoose.models.Movie || mongoose.model("Movie", movieSchema);

@@ -58,6 +58,16 @@ const cancelScheduledById = async (showtimeId, session) => {
   );
 };
 
+// id các phim có suất "scheduled" bắt đầu trong khoảng [from, to]
+const findMovieIdsInRange = ({ from, to }) =>
+  Showtime.distinct("movieId", {
+    status: "scheduled",
+    startTime: { $gte: from, $lte: to },
+  });
+
+const hasUpcomingByMovie = (movieId) =>
+  Showtime.exists({ movieId, status: "scheduled", startTime: { $gt: new Date() } });
+
 const ShowtimeRepository = {
   findScheduled,
   findByIdWithDetails,
@@ -67,6 +77,8 @@ const ShowtimeRepository = {
   create,
   updateScheduledById,
   cancelScheduledById,
+  findMovieIdsInRange,
+  hasUpcomingByMovie,
 };
 
 export default ShowtimeRepository;
