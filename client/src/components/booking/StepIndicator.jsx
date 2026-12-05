@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { Check } from "lucide-react";
 
-const STEPS = ["Chọn Ghế", "Bắp & Nước", "Xác Nhận"];
+const STEPS = ["Chọn Ghế", "Bắp & Nước", "Xác Nhận", "Thanh Toán"];
 
 const StepIndicator = ({ current }) => (
     <div className="flex items-center gap-2.5">

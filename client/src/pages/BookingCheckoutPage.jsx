@@ -4,6 +4,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import ComboStep from "../components/booking/ComboStep";
 import ConfirmStep from "../components/booking/ConfirmStep";
 import OrderSummary from "../components/booking/OrderSummary";
+import PaymentStep from "../components/booking/PaymentStep";
 import StepIndicator from "../components/booking/StepIndicator";
 import useCountdownTo from "../hooks/useCountdown";
 import useNotify from "../hooks/useNotify";
@@ -24,7 +25,7 @@ import {
 import { clearSeats } from "../store/bookingSlice";
 import { ArrowRight } from "lucide-react";
 
-const STEP_NO = { combos: 2, confirm: 3 };
+const STEP_NO = { combos: 2, confirm: 3, payment: 4 };
 const MAX_COMBO_QTY = 20;
 const FIELD_MAP = { customerName: "name", customerContact: "contact" };
 
@@ -159,7 +160,7 @@ const BookingCheckoutPage = () => {
   // Dữ liệu hiển thị: bước combo dùng số lượng đang chọn, bước xác nhận dùng số liệu server
   const view = useMemo(() => {
     if (!booking) return null;
-    if (step === "confirm") {
+    if (step === "confirm" || step === "payment") {
       return {
         lines: (booking.combos || []).map((c) => ({
           key: String(c.comboId),
@@ -277,12 +278,26 @@ const BookingCheckoutPage = () => {
     }
   };
 
-    const confirm = async () => {
+    // Kiểm tra thông tin nhận vé rồi sang bước thanh toán (chưa tạo vé)
+    const validateRecipientOrFocus = () => {
         const errs = validateRecipient(recipient);
         if (Object.keys(errs).length) {
             setRecipientErrors(errs);
             notify.error("Vui lòng nhập đầy đủ thông tin nhận vé");
             document.getElementById(errs.name ? "rc-name" : "rc-contact")?.focus();
+            return false;
+        }
+        return true;
+    };
+
+    const goPayment = () => {
+        if (validateRecipientOrFocus()) navigate(`/booking/${bookingId}/payment`);
+    };
+
+    // Bước 4: bấm "Xác nhận thanh toán thành công" mới thật sự xác nhận đơn và tạo vé
+    const confirm = async () => {
+        if (!validateRecipientOrFocus()) {
+            navigate(`/booking/${bookingId}/confirm`, { replace: true }); // mất thông tin (F5) thì quay lại nhập
             return;
         }
         setBusy(true);
@@ -293,7 +308,7 @@ const BookingCheckoutPage = () => {
             });
             doneRef.current = true;
             dispatch(clearSeats());
-            notify.success(`Đặt vé thành công! Đã tạo ${seats.length} mã QR vé`);
+            notify.success(`Thanh toán thành công! Đã tạo ${seats.length} mã QR vé`);
             navigate("/my-tickets", { replace: true });
         } 
         catch (e) {
@@ -303,6 +318,7 @@ const BookingCheckoutPage = () => {
                   Object.fromEntries(e.errors.map(({ field, message }) => [FIELD_MAP[field] ?? field, message]))
               );
               notify.error(e.message);
+              navigate(`/booking/${bookingId}/confirm`, { replace: true });
               return;
           }
           await fail(e);
@@ -357,6 +373,14 @@ const BookingCheckoutPage = () => {
             onChangeSeats={changeSeats}
             busy={busy}
           />
+        ) : step === "payment" ? (
+            <PaymentStep
+                booking={booking}
+                total={view.total}
+                busy={busy}
+                onBack={() => navigate(`/booking/${bookingId}/confirm`)}
+                onPaid={confirm}
+            />
         ) : (
             <ConfirmStep
                 booking={booking}
@@ -379,8 +403,11 @@ const BookingCheckoutPage = () => {
           left={left}
           busy={busy}
           onCancel={cancelOrder}
-          onAction={step === "combos" ? goConfirm : confirm}
-          actionLabel={step === "combos" ? <>Tiếp tục Xác nhận &amp; Voucher <ArrowRight className="icon" size={16} /></> : `Xác nhận & Tạo ${seats.length} Vé QR`}
+          onAction={step === "combos" ? goConfirm : goPayment}
+          hideAction={step === "payment"}
+          actionLabel={step === "combos"
+            ? <>Tiếp tục Xác nhận &amp; Voucher <ArrowRight className="icon" size={16} /></>
+            : <>Tiếp tục Thanh toán <ArrowRight className="icon" size={16} /></>}
         />
       </div>
     </section>
