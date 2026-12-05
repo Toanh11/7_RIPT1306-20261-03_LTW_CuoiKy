@@ -16,28 +16,27 @@ const SECTIONS = [
   { status: "nowShowing", title: "Phim đang chiếu", emptyTitle: "Chưa có phim đang chiếu" },
   { status: "comingSoon", title: "Phim sắp chiếu", emptyTitle: "Chưa có phim sắp chiếu" },
 ];
-const PREVIEW_COUNT = 8;
-const PAGE_SIZE = 12;
-const FETCH_LIMIT = 100;
+
+const PREVIEW_COUNT = 10; // xem nhanh: chỉ lấy 8 phim đầu
+const PAGE_SIZE = 15; // "Xem tất cả": phân trang 12 phim/trang do BE trả về
 
 const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilter, onClear }) => {
   const [showAll, setShowAll] = useState(false);
   const filterKey = `${status}|${search}|${genre}|${date}|${showAll}`;
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
 
+  // Đổi bộ lọc / chế độ xem thì về trang 1
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const limit = showAll ? PAGE_SIZE : PREVIEW_COUNT;
+
   const { data, loading, error, refetch } = useFetch(
-    (config) => movieService.getMovies({ status, search, genre, date, page: 1, limit: FETCH_LIMIT }, config),
-    [status, search, genre, date]
+    (config) => movieService.getMovies({ status, search, genre, date, page, limit }, config),
+    [status, search, genre, date, page, limit]
   );
 
-  const page = pageState.key === filterKey ? pageState.page : 1;
-  const movies = data?.movies ?? [];
-  const totalPages = Math.max(1, Math.ceil(movies.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-
-  const visible = showAll
-    ? movies.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-    : movies.slice(0, PREVIEW_COUNT);
+  const visible = data?.movies ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, data?.totalPages ?? 1);
 
   const handleToggleAll = () => {
     const nextOpen = !showAll;
@@ -55,7 +54,7 @@ const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilte
     <div className="movie-section">
       <div className="section-head">
         <div className="section-title"><h2>{title}</h2></div>
-        {movies.length > PREVIEW_COUNT && (
+        {total > PREVIEW_COUNT && (
           <button
             type="button"
             className="link-button section-head__more"
@@ -71,7 +70,7 @@ const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilte
         loading={loading}
         error={error}
         onRetry={refetch}
-        isEmpty={movies.length === 0}
+        isEmpty={visible.length === 0}
         empty={
           hasFilter ? (
             <EmptyState title="Không tìm thấy phim phù hợp" description="Hãy thử từ khóa hoặc bộ lọc khác.">
@@ -84,11 +83,7 @@ const MovieSection = ({ status, title, emptyTitle, search, genre, date, hasFilte
       >
         <MovieGrid movies={visible} />
         {showAll && (
-          <Pagination
-            page={currentPage}
-            totalPages={totalPages}
-            onPageChange={handlePageChange}
-          />
+          <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} />
         )}
       </AsyncContent>
     </div>

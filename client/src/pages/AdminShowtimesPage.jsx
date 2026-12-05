@@ -26,7 +26,7 @@ const getPageNumbers = (current, total) => {
 
 const AdminShowtimesPage = () => {
   const showtimesQuery = useFetch((config) => showtimeService.getShowtimes({ includePast: true }, config), []);
-  const moviesQuery = useFetch((config) => movieService.getMovies({ limit: 100 }, config), []);
+  const moviesQuery = useFetch((config) => movieService.getAllMovies({}, config), []);
   const roomsQuery = useFetch((config) => roomService.getRooms({ limit: 100 }, config), []);
   const lookupError = moviesQuery.error || roomsQuery.error;
   const lookupLoading = moviesQuery.loading || roomsQuery.loading;
