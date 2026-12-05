@@ -9,6 +9,7 @@ const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
 const HomePage = lazy(() => import("./pages/HomePage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const MyTicketsPage = lazy(() => import("./pages/MyTicketsPage"));
+const PayDemoPage = lazy(() => import("./pages/PayDemoPage"));
 const MovieDetailPage = lazy(() => import("./pages/MovieDetailPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
@@ -54,6 +55,7 @@ const App = () => (
         <Route path="/schedule" element={<SchedulePage />} />
         <Route path="/promotions" element={<PromotionsPage />} />
         <Route path="/ticket-prices" element={<TicketPricePage />} />
+        <Route path="pay/demo" element={<PayDemoPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="verify-email" element={<VerifyEmailPage />} />

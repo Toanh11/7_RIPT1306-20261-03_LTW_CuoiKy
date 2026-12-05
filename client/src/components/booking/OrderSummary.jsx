@@ -9,6 +9,7 @@ const OrderSummary = ({
     onAction,
     busy,
     onCancel,
+    hideAction = false,
 }) => {
     const mm = left == null ? "--" : String(Math.floor(left / 60));
     const ss = left == null ? "--" : String(left % 60).padStart(2, "0");
@@ -73,6 +74,7 @@ const OrderSummary = ({
                 <span className="text-2xl font-extrabold text-red-400">{fm(view.total)}</span>
             </div>
 
+            {!hideAction && (
             <button
                 type="button"
                 onClick={onAction}
@@ -81,6 +83,7 @@ const OrderSummary = ({
             >
                 {busy ? "Đang xử lý…" : actionLabel}
             </button>
+            )}
             <button
                 type="button"
                 onClick={onCancel}
