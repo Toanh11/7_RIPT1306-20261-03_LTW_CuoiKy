@@ -21,6 +21,7 @@ import {
   fetchShowtime,
   removeVoucher,
   saveCombos,
+  toDeadline,
 } from "../services/bookingService";
 import { clearSeats } from "../store/bookingSlice";
 import { ArrowRight } from "lucide-react";
@@ -93,7 +94,7 @@ const BookingCheckoutPage = () => {
       price: x.price,
     })).sort((a, c) => a.seatNumber.localeCompare(c.seatNumber, undefined, { numeric: true })));
     setCatalog(catalog);
-    setDeadline(new Date(bookingResponse.hold_expires_at).getTime());
+    setDeadline(toDeadline(bookingResponse.hold_expires_at, bookingResponse.server_time));
     setError("");
 
     if (!inited.current) {

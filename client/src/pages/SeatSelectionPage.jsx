@@ -6,7 +6,7 @@ import useCountdown from "../hooks/useCountdown";
 import useNotify from "../hooks/useNotify";
 import useSeatMap from "../hooks/useSeatMap";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { cancelBooking, fetchShowtime, syncSeats } from "../services/bookingService";
+import { cancelBooking, fetchShowtime, syncSeats, toDeadline } from "../services/bookingService";
 import { clearSeats, MAX_SEATS, setSeats as setSelectedSeats } from "../store/bookingSlice";
 
 const fm = (n) => n.toLocaleString("vi-VN") + "₫";
@@ -58,7 +58,10 @@ const SeatSelectionPage = () => {
             dispatch(setSelectedSeats(mineSeats));
             setHold(
                 mine
-                    ? { bookingId: mine.booking_id, expiresAt: new Date(mine.hold_expires_at).getTime() }
+                    ? {
+                          bookingId: mine.booking_id,
+                          expiresAt: toDeadline(mine.hold_expires_at, mine.server_time),
+                      }
                     : null
             );
         },
@@ -114,7 +117,10 @@ const SeatSelectionPage = () => {
                 const res = await syncSeats(showtimeId, ids);
                 setHold(
                     res.data
-                        ? { bookingId: res.data._id, expiresAt: new Date(res.hold_expires_at).getTime() }
+                        ? {
+                              bookingId: res.data._id,
+                              expiresAt: toDeadline(res.hold_expires_at, res.server_time),
+                          }
                         : null
                 );
             } while (dirtyRef.current);
