@@ -9,7 +9,6 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { cancelBooking, fetchShowtime, syncSeats } from "../services/bookingService";
 import { clearSeats, MAX_SEATS, setSeats as setSelectedSeats } from "../store/bookingSlice";
 
-const HOLD_MINUTES = 5; // khớp SEAT_HOLD_DURATION_MS ở backend
 const fm = (n) => n.toLocaleString("vi-VN") + "₫";
 const timeFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
 
